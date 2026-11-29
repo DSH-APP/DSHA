@@ -20,6 +20,107 @@ class CasScanReviewTest(unittest.TestCase):
     tearDown = _fixture.CasMaterializeTest.tearDown
     make_link = _fixture.CasMaterializeTest.make_link
 
+    @contextlib.contextmanager
+    def translated_link_hint(self, path, mutate=None):
+        """只伪造目录项提示，真实lstat、FD、快照及目录稳定性逻辑保持不变。"""
+        original = os.scandir
+        calls, fired = [], []
+
+        class TranslatedEntry:
+            def __init__(entry_self, entry):
+                entry_self.entry = entry
+                entry_self.name = entry.name
+
+            def is_symlink(entry_self):
+                if entry_self.name == path.name:
+                    calls.append(True)
+                    if len(calls) == 2 and mutate is not None:
+                        mutate()
+                        fired.append(True)
+                    return True
+                return entry_self.entry.is_symlink()
+
+            def is_dir(entry_self, **kwargs):
+                return entry_self.entry.is_dir(**kwargs)
+
+            def is_file(entry_self, **kwargs):
+                return entry_self.entry.is_file(**kwargs)
+
+            def inode(entry_self):
+                value = entry_self.entry.inode()
+                # 模拟翻译前目录项inode与lstat的inode不同，但跨次扫描仍可比较。
+                return value + 987654 if entry_self.name == path.name else value
+
+        @contextlib.contextmanager
+        def translated_scan(directory):
+            with original(directory) as scan:
+                yield (TranslatedEntry(entry) for entry in scan)
+
+        with patch.object(os, 'scandir', translated_scan):
+            yield fired
+
+    def assert_static_translated_file_scans(self, path):
+        before, content = path.stat(), path.read_bytes()
+        with self.translated_link_hint(path):
+            try:
+                found = self.transaction.cas_links()
+            except ValueError as error:
+                self.fail('静止普通文件不应因目录项链接提示被拒绝: ' + str(error))
+        self.assertEqual([entry['path'] for entry in found], ['test-plugin/index.js'])
+        self.assertEqual(path.stat().st_ino, before.st_ino)
+        self.assertEqual(path.stat().st_nlink, before.st_nlink)
+        self.assertEqual(path.read_bytes(), content)
+        self.assertTrue(self.link.is_symlink())
+        self.assertFalse((self.home / 'plugin-install-operations').exists())
+
+    def test_link_hint_with_regular_nofollow_stat_is_not_a_changed_symlink(self):
+        payload = self.package / 'translated-regular'
+        payload.write_bytes(b'unchanged translated regular file')
+        self.assertEqual(payload.stat().st_nlink, 1)
+        self.assert_static_translated_file_scans(payload)
+
+    def test_link_hint_with_hardlinked_regular_stat_preserves_both_names(self):
+        original = self.package / 'hardlink-original'
+        payload = self.package / 'translated-hardlink'
+        original.write_bytes(b'unchanged translated hardlink')
+        os.link(original, payload)
+        self.assertEqual(payload.stat().st_nlink, 2)
+        self.assert_static_translated_file_scans(payload)
+        self.assertEqual(original.stat().st_ino, payload.stat().st_ino)
+        self.assertEqual(original.read_bytes(), b'unchanged translated hardlink')
+
+    def test_translated_regular_replaced_by_true_cas_link_is_still_rejected(self):
+        payload = self.package / 'translated-race'
+        payload.write_bytes(b'ordinary original')
+        target_before = self.target.read_bytes()
+
+        def replace():
+            payload.unlink()
+            payload.symlink_to(self.target)
+
+        with self.translated_link_hint(payload, replace) as fired:
+            with self.assertRaisesRegex(ValueError, '变化'):
+                self.transaction.cas_links()
+        self.assertTrue(fired)
+        self.assertTrue(payload.is_symlink())
+        self.assertTrue(self.link.is_symlink())
+        self.assertEqual(self.target.read_bytes(), target_before)
+        self.assertFalse((self.home / 'plugin-install-operations').exists())
+
+    def test_link_hint_cannot_make_special_file_or_directory_a_regular_file(self):
+        for name, make in [('fifo', os.mkfifo), ('directory', os.mkdir)]:
+            with self.subTest(kind=name):
+                path = self.package / ('translated-' + name)
+                make(path)
+                with self.translated_link_hint(path), self.assertRaises(ValueError):
+                    self.transaction.cas_links()
+                if name == 'directory':
+                    path.rmdir()
+                else:
+                    path.unlink()
+                self.assertTrue(self.link.is_symlink())
+                self.assertFalse((self.home / 'plugin-install-operations').exists())
+
     def inject_during_deep_read(self, action):
         deep = self.package / 'a/b/c'
         deep.mkdir(parents=True)

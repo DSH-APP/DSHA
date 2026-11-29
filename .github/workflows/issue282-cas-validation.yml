@@ -1,0 +1,28 @@
+name: Issue282 CAS dirent regression
+on:
+  push:
+    branches: [codex/issue282-cas-dirent-20261129]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cas-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run real scanner and existing safety regressions
+        run: |
+          set -euo pipefail
+          mkdir -p out/issue282-cas
+          for script in test-plugin-transactions.py test-plugin-delete-nofollow.py test-plugin-cas-materialize.py test-plugin-startup-imports.py test-plugin-cas-scan-review.py; do
+            python3 "tools/$script" 2>&1 | tee "out/issue282-cas/$script.log"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: issue282-cas-regressions
+          path: out/issue282-cas/
+          if-no-files-found: error
