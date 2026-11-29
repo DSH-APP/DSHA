@@ -138,6 +138,7 @@ class CasScanReviewTest(unittest.TestCase):
                 self.transaction.cas_links()
         self.assertTrue(fired)
         self.assertNotEqual(payload.stat().st_ino, retained.stat().st_ino)
+        self.assertEqual(self.package.stat().st_mtime_ns, before.st_mtime_ns)
         self.assertEqual(payload.read_bytes(), b'replacement regular bytes')
         self.assertEqual(retained.read_bytes(), b'original regular bytes')
         self.assertTrue(self.link.is_symlink())
