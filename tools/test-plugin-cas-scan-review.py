@@ -121,6 +121,28 @@ class CasScanReviewTest(unittest.TestCase):
                 self.assertTrue(self.link.is_symlink())
                 self.assertFalse((self.home / 'plugin-install-operations').exists())
 
+    def test_translated_regular_replaced_by_regular_with_restored_mtime_is_rejected(self):
+        payload = self.package / 'translated-regular-race'
+        retained = self.root / 'retained-translated-regular'
+        payload.write_bytes(b'original regular bytes')
+        before = self.package.stat()
+
+        def replace():
+            # 保留旧inode，避免删除后inode复用影响这个竞态反例。
+            payload.rename(retained)
+            payload.write_bytes(b'replacement regular bytes')
+            os.utime(self.package, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+        with self.translated_link_hint(payload, replace) as fired:
+            with self.assertRaisesRegex(ValueError, '变化'):
+                self.transaction.cas_links()
+        self.assertTrue(fired)
+        self.assertNotEqual(payload.stat().st_ino, retained.stat().st_ino)
+        self.assertEqual(payload.read_bytes(), b'replacement regular bytes')
+        self.assertEqual(retained.read_bytes(), b'original regular bytes')
+        self.assertTrue(self.link.is_symlink())
+        self.assertFalse((self.home / 'plugin-install-operations').exists())
+
     def inject_during_deep_read(self, action):
         deep = self.package / 'a/b/c'
         deep.mkdir(parents=True)
