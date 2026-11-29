@@ -481,6 +481,7 @@ class Transactions:
         POSIX traversal is anchored to held NOFOLLOW directory descriptors.
         Fresh scandir entries supply file types without a separate stat for
         every ordinary file (DT_UNKNOWN falls back to NOFOLLOW stat in Python).
+        链接提示额外用目录 FD 锚定的 NOFOLLOW stat 复核；proot 翻译成常规文件时按常规文件处理。
         Each directory's entry types and inode numbers are sampled again after
         its children are visited, closing the cached-dirent replacement window
         without turning the fast path back into one stat per ordinary file.
@@ -516,8 +517,14 @@ class Transactions:
                 counts['directories'] += 1
                 counts['maxDepth'] = max(counts['maxDepth'], depth)
                 def dirent_mode(entry):
-                    return (stat.S_IFLNK if entry.is_symlink() else
-                            stat.S_IFDIR if entry.is_dir(follow_symlinks=False) else
+                    if entry.is_symlink():
+                        # proot --link2symlink 的目录项可仍为链接，stat 已翻译成常规文件。
+                        # 仅归一化已证明的常规文件；真实链接仍走快照与发布前独立核验。
+                        info = reader.stat(directory, entry.name)
+                        if stat.S_ISREG(info.st_mode) and not reader.reparse(info):
+                            return stat.S_IFREG
+                        return stat.S_IFLNK
+                    return (stat.S_IFDIR if entry.is_dir(follow_symlinks=False) else
                             stat.S_IFREG if entry.is_file(follow_symlinks=False) else 0)
                 def dirent_inode(entry):
                     inode = getattr(entry, 'inode', None)
