@@ -41,6 +41,18 @@ app_process -Djava.class.path=<当前安装包> /system/bin \
 Core 子进程用 `setsid` 独立会话启动，端口/token/出生身份只经受管通道回执返回，不出现在 argv；
 同一 Core 类、同一握手与 peer proof（`X-DSHA-VScreen-Proof`）与虚拟屏共用。
 
+### 启动诊断（#286）
+
+启动失败回执新增 `startupStage` 与 `diagnostic`：阶段区分 `CHANNEL_SELECTION`、`LAUNCH_COMMAND`、`CHANNEL_START`、`HANDSHAKE`、`PROBE`；具体诊断只接受固定错误码，未知文本归为 `VSCREEN_FAILURE_UNCLASSIFIED`。通道在选择后即记录，`channel` 表示本次选择，不证明实际 UID、Core 已就绪或镜像权限可用；握手缺失不再把仅有的线索覆盖成通用 UNKNOWN。派发后的不确定结果仍为 `EXECUTION_UNKNOWN`，`automaticRetry=false`，不自动重启或换通道。
+
+每次实际启动尝试将固定 state、stage、diagnostic、channel 摘要写入 `PRIV_CORE_START_RESULT` 日志；成功启动记 `READY`，复用已有连接不重复记录。Logcat 即时记摘要，私有诊断记录由单线程、容量 16 的后台队列尽力保存；队列满时丢弃日志，不让磁盘写入占管理器锁。摘要不包含原始启动输出、异常消息、端口、token、Core 实例或帧内容。
+
+这项改动只补充排查证据，不等于已解决 OPPO/Android 16 启动兼容性。不能因没有 MediaProjection 会话而直接判定失败原因，仍需绑定具体源码、APK 与设备的新现场证据。
+
+`PhysicalScreenManager` 属于现有 launcherInputs，故本次按官方生成器同步描述符，runtimeId 变为 `4297c6e0c8e6658e45c856121c8b7b418f7d0636f6242cdc1d812b23c9ef3a99`；不改变 Ubuntu 基础环境版本。该身份变化不等于已构建或验收新的 APK。
+
+源码证据：40ebe51 的 [定向回归与规范化运行](https://github.com/lzh2034855417-beep/DSHA/actions/runs/46393287457) 中，PhysicalScreenManagerTest 13 项通过，0 failures/errors/skips；使用注入的通道与 transport，不执行真实 su、镜像或输入注入。此前 ac7b6d6 的 [RED](https://github.com/lzh2034855417-beep/DSHA/actions/runs/46392074299) 为 12 项中新增 5 项预期断言失败，0 errors/skips。
+
 ## 桥端点
 
 所有端点都是 `GET`，只接受完整精确路径；查询参数由桥侧解析后交给 Manager。

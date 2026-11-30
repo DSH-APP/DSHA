@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "runtimeId": "4d55973d407c171909e76d07f0b681de4069613944fb05e29cd38908e0984a26",
+  "runtimeId": "4297c6e0c8e6658e45c856121c8b7b418f7d0636f6242cdc1d812b23c9ef3a99",
   "baseVersion": "10",
   "dshVersion": "0.2.2-rc.1",
   "launcherContract": "DSHA_ARM64_V2",
@@ -453,7 +453,7 @@
     "vscreen/PhysicalScreenCore.java": "79aab0dd7bbff7aea247c8deed034ee4e5cafc90e9a40bdbc1d7566b1b74b736",
     "vscreen/PhysicalScreenDisplaySession.java": "777827c1dddea41a51a94ef2755832918655ce86cadaac7f639d4c69899eaeea",
     "vscreen/PhysicalScreenLauncher.java": "2f357ebad869a7a640833faff9aed7eff149d9d2e836e0a2ad9bc10b2a2ddf21",
-    "vscreen/PhysicalScreenManager.java": "41b67addbedfc48314f43f63cb1df4a0a100a99d6298496427492cc532d22865",
+    "vscreen/PhysicalScreenManager.java": "29adeaa42fd44e67fd03260ac777f659e5af8cc76f44bcca7eb93e4cccac9797",
     "vscreen/VirtualScreenAccessibility.java": "cfe0c5502e300effc34a9d0e5341a302380411920d31b88d11fffd4a721aa040",
     "vscreen/VirtualScreenActivity.java": "b483e6dc66a7def569a2da53a0e3b68435a8b65782f1aaea357f134906d5cc36",
     "vscreen/VirtualScreenAnchorProof.java": "c6748f506caaae0248ffb48fb039bfcfe3753ba84636fa2adb62b55ce65ae652",

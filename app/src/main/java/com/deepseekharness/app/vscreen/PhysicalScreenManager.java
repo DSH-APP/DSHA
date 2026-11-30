@@ -38,6 +38,20 @@ public final class PhysicalScreenManager {
   }
 
   private static volatile PhysicalScreenManager shared;
+  // 只排队固定字段摘要，磁盘日志不占管理器锁；诊断拥塞不能拖住撤权或动作。
+  private static final java.util.concurrent.ThreadPoolExecutor DIAGNOSTICS =
+      new java.util.concurrent.ThreadPoolExecutor(
+          0,
+          1,
+          30,
+          java.util.concurrent.TimeUnit.SECONDS,
+          new java.util.concurrent.ArrayBlockingQueue<>(16),
+          task -> {
+            Thread worker = new Thread(task, "dsha-physical-diagnostics");
+            worker.setDaemon(true);
+            return worker;
+          },
+          new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());
 
   private final Context app;
   private final ChannelChooser channels;
@@ -344,45 +358,126 @@ public final class PhysicalScreenManager {
 
   private JSONObject ensureStartedLocked() {
     if (endpoint != null) return null;
-    VirtualScreenChannel channel = channels.choose(app);
+    channelId = "";
+    VirtualScreenChannel channel;
+    try {
+      channel = channels.choose(app);
+      if (channel != null)
+        channelId =
+            switch (channel.id()) {
+              case "root", "shizuku", "adb" -> channel.id();
+              default -> "unknown";
+            };
+    } catch (RuntimeException failure) {
+      return startupFailure(
+          false,
+          "PRIV_CHANNEL_SELECTION_FAILED",
+          "CHANNEL_SELECTION",
+          "PRIV_CHANNEL_SELECTION_FAILED");
+    }
     if (channel == null)
-      return refused("PRIV_CHANNEL_UNAVAILABLE", "ENABLE_ROOT_SHIZUKU_OR_ADB_CHANNEL");
-    String command = new PhysicalScreenLauncher().launchCommand(app);
+      return startupFailure(
+          false, "PRIV_CHANNEL_UNAVAILABLE", "CHANNEL_SELECTION", "PRIV_CHANNEL_UNAVAILABLE");
+    String command;
+    try {
+      command = new PhysicalScreenLauncher().launchCommand(app);
+    } catch (RuntimeException failure) {
+      return startupFailure(
+          false, "PRIV_CORE_LAUNCH_PLAN_FAILED", "LAUNCH_COMMAND", "PRIV_CORE_LAUNCH_PLAN_FAILED");
+    }
     DeviceTransportResult result;
     try {
       result = channel.startTyped(app, command);
     } catch (Throwable error) {
-      return unknown("PRIV_CORE_START_UNKNOWN", "VERIFY_DEVICE_STATE_BEFORE_ANY_RETRY");
+      return startupFailure(
+          true, "PRIV_CORE_START_UNKNOWN", "CHANNEL_START", "PRIV_CORE_START_EXCEPTION");
     }
+    if (result == null)
+      return startupFailure(
+          true, "PRIV_CORE_START_UNKNOWN", "CHANNEL_START", "PRIV_CORE_RESULT_MISSING");
     if (result.outcome.state
         != com.deepseekharness.app.capabilities.CapabilityResult.State.COMPLETED) {
       boolean unknown =
           result.outcome.state
               == com.deepseekharness.app.capabilities.CapabilityResult.State.UNKNOWN;
-      lastError = result.outcome.code;
-      return unknown
-          ? unknown("PRIV_CORE_START_UNKNOWN", "VERIFY_DEVICE_STATE_BEFORE_ANY_RETRY")
-          : refused(
-              result.outcome.code.isEmpty() ? "PRIV_CORE_START_FAILED" : result.outcome.code,
-              "ENABLE_ROOT_SHIZUKU_OR_ADB_CHANNEL");
+      return startupFailure(
+          unknown,
+          unknown
+              ? "PRIV_CORE_START_UNKNOWN"
+              : result.outcome.code.isEmpty() ? "PRIV_CORE_START_FAILED" : result.outcome.code,
+          "CHANNEL_START",
+          result.outcome.code);
     }
     VirtualScreenHandshake handshake = VirtualScreenHandshake.started(result.output);
     if (handshake == null) {
-      lastError = "PRIV_CORE_HANDSHAKE_MISSING";
-      return unknown("PRIV_CORE_START_UNKNOWN", "VERIFY_DEVICE_STATE_BEFORE_ANY_RETRY");
+      return startupFailure(
+          true, "PRIV_CORE_START_UNKNOWN", "HANDSHAKE", "PRIV_CORE_HANDSHAKE_MISSING");
     }
     endpoint = handshake;
-    channelId = channel.id();
-    JSONObject probe = transport.request(handshake, "/priv/info", "");
+    JSONObject probe;
+    try {
+      probe = transport.request(handshake, "/priv/info", "");
+    } catch (RuntimeException failure) {
+      return startupFailure(true, "PRIV_CORE_START_UNKNOWN", "PROBE", "PRIV_CORE_PROBE_EXCEPTION");
+    }
     if (probe == null || !probe.optBoolean("ok")) {
-      lastError =
+      return startupFailure(
+          true,
+          "PRIV_CORE_START_UNKNOWN",
+          "PROBE",
           probe == null
               ? "PRIV_CORE_UNREACHABLE"
-              : probe.optString("error", "PRIV_CORE_UNREACHABLE");
-      return unknown("PRIV_CORE_START_UNKNOWN", "VERIFY_DEVICE_STATE_BEFORE_ANY_RETRY");
+              : probe.optString("error", "PRIV_CORE_UNREACHABLE"));
     }
     remember(probe);
+    recordStartup("COMPLETED", "READY", "PRIV_CORE_READY");
     return null;
+  }
+
+  private JSONObject startupFailure(boolean uncertain, String code, String stage, String cause) {
+    String diagnostic = startupDiagnostic(cause);
+    JSONObject value =
+        uncertain
+            ? unknown(code, "VERIFY_DEVICE_STATE_BEFORE_ANY_RETRY")
+            : refused(code, "ENABLE_ROOT_SHIZUKU_OR_ADB_CHANNEL");
+    try {
+      value.put("startupStage", stage).put("diagnostic", diagnostic);
+    } catch (Exception ignored) {
+    }
+    // unknown/refused 会写通用错误；这里保留经过白名单的具体启动线索。
+    lastError = diagnostic;
+    recordStartup(value.optString("state"), stage, diagnostic);
+    return value;
+  }
+
+  private static String startupDiagnostic(String code) {
+    for (String known :
+        new String[] {
+          "PRIV_CHANNEL_SELECTION_FAILED", "PRIV_CHANNEL_UNAVAILABLE",
+              "PRIV_CORE_LAUNCH_PLAN_FAILED",
+          "PRIV_CORE_START_EXCEPTION", "PRIV_CORE_RESULT_MISSING", "PRIV_CORE_HANDSHAKE_MISSING",
+          "PRIV_CORE_PROBE_EXCEPTION", "PRIV_CORE_UNREACHABLE"
+        }) if (known.equals(code)) return code;
+    return com.deepseekharness.app.util.VirtualScreenBootstrap.diagnosticCode(code);
+  }
+
+  private void recordStartup(String state, String stage, String diagnostic) {
+    try {
+      String summary =
+          new JSONObject()
+              .put("state", state)
+              .put("startupStage", stage)
+              .put("diagnostic", diagnostic)
+              .put("channel", channelId)
+              .toString();
+      android.util.Log.i("DSHA", "PRIV_CORE_START_RESULT " + summary);
+      DIAGNOSTICS.execute(
+          () ->
+              com.deepseekharness.app.core.DiagnosticLog.record(
+                  app, "PRIV_CORE_START_RESULT", summary));
+    } catch (RuntimeException | org.json.JSONException ignored) {
+      // 诊断失败不改执行结果，不重放启动，也不改变任何授权。
+    }
   }
 
   private JSONObject performLocked(String route, Map<String, String> params) {
