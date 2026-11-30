@@ -261,6 +261,24 @@ public final class PhysicalScreenManagerTest {
   }
 
   @Test
+  public void successfulStartLogsOneSafeReceiptWithoutTheHandshakeCredentials() {
+    FakeChannel channel = new FakeChannel();
+    PhysicalScreenManager manager = manager(channel, new FakeTransport());
+    assertTrue(manager.info().optBoolean("ok"));
+    assertTrue(manager.info().optBoolean("ok"));
+    List<org.robolectric.shadows.ShadowLog.LogItem> logs =
+        org.robolectric.shadows.ShadowLog.getLogsForTag("DSHA");
+    long receipts = logs.stream().filter(row -> row.msg.contains("PRIV_CORE_START_RESULT")).count();
+    assertEquals(1, receipts);
+    String text = logs.stream().map(row -> row.msg)
+        .collect(java.util.stream.Collectors.joining("\n"));
+    assertTrue(text.contains("READY"));
+    assertFalse(text.contains(TOKEN));
+    assertFalse(text.contains(INSTANCE));
+    assertEquals(1, channel.starts);
+  }
+
+  @Test
   public void startUsesTheManagedLauncherAndBindsTheCoreInstance() {
     FakeChannel channel = new FakeChannel();
     FakeTransport transport = new FakeTransport();
