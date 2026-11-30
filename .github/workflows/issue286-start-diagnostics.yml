@@ -1,0 +1,23 @@
+name: Issue286 physical Core startup diagnostics
+on:
+  push:
+    branches: ['codex/issue286-start-diagnostics-20261130']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inputs:
+    uses: ./.github/workflows/_node-inputs.yml
+    with:
+      rebuild_runtime: false
+      artifact: issue286-inputs
+  unit:
+    needs: inputs
+    uses: ./.github/workflows/_node-unit-tests.yml
+    with:
+      mode: source-only
+      handoff: ${{ needs.inputs.outputs.artifact }}
+      tests: '*PhysicalScreenManagerTest'
+      sunset_test: false
+      forks: 1
+      artifact: issue286-unit-results
