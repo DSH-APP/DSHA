@@ -178,9 +178,13 @@ public final class PhysicalScreenManagerTest {
   @Test
   public void unknownLaunchKeepsItsChannelAndSafeFailureStageWithoutReplay() {
     FakeChannel channel = new FakeChannel();
-    channel.result = DeviceTransportResult.unknown(
-        "root", "VSCREEN_START_UNKNOWN", "secret launch output", true,
-        DeviceTransportIdentity.unknown());
+    channel.result =
+        DeviceTransportResult.unknown(
+            "root",
+            "VSCREEN_START_UNKNOWN",
+            "secret launch output",
+            true,
+            DeviceTransportIdentity.unknown());
     FakeTransport transport = new FakeTransport();
     PhysicalScreenManager manager = manager(channel, transport);
     JSONObject failed = manager.info();
@@ -198,8 +202,9 @@ public final class PhysicalScreenManagerTest {
   @Test
   public void missingHandshakeIsDiagnosedWithoutPublishingLaunchOutput() {
     FakeChannel channel = new FakeChannel();
-    channel.result = DeviceTransportResult.fromLegacy(
-        "root", "private token=" + TOKEN + "\n[EXIT=0]", DeviceTransportIdentity.unknown());
+    channel.result =
+        DeviceTransportResult.fromLegacy(
+            "root", "private token=" + TOKEN + "\n[EXIT=0]", DeviceTransportIdentity.unknown());
     PhysicalScreenManager manager = manager(channel, new FakeTransport());
     JSONObject failed = manager.info();
     assertEquals("root", failed.optString("channel"));
@@ -209,8 +214,10 @@ public final class PhysicalScreenManagerTest {
     assertEquals("EXECUTION_UNKNOWN", failed.optString("state"));
     assertEquals(1, channel.starts);
     assertFalse(failed.toString().contains(TOKEN));
-    String log = org.robolectric.shadows.ShadowLog.getLogsForTag("DSHA").stream()
-        .map(row -> row.msg).collect(java.util.stream.Collectors.joining("\n"));
+    String log =
+        org.robolectric.shadows.ShadowLog.getLogsForTag("DSHA").stream()
+            .map(row -> row.msg)
+            .collect(java.util.stream.Collectors.joining("\n"));
     assertTrue(log.contains("PRIV_CORE_START_RESULT"));
     assertTrue(log.contains("PRIV_CORE_HANDSHAKE_MISSING"));
     assertFalse(log.contains(TOKEN));
@@ -250,9 +257,9 @@ public final class PhysicalScreenManagerTest {
   @Test
   public void unclassifiedTransportCauseCannotLeakThroughTheNewDiagnostic() {
     FakeChannel channel = new FakeChannel();
-    channel.result = DeviceTransportResult.unknown(
-        "root", "secret=" + TOKEN, "output=" + TOKEN, true,
-        DeviceTransportIdentity.unknown());
+    channel.result =
+        DeviceTransportResult.unknown(
+            "root", "secret=" + TOKEN, "output=" + TOKEN, true, DeviceTransportIdentity.unknown());
     PhysicalScreenManager manager = manager(channel, new FakeTransport());
     JSONObject failed = manager.info();
     assertEquals("VSCREEN_FAILURE_UNCLASSIFIED", failed.optString("diagnostic"));
@@ -270,8 +277,8 @@ public final class PhysicalScreenManagerTest {
         org.robolectric.shadows.ShadowLog.getLogsForTag("DSHA");
     long receipts = logs.stream().filter(row -> row.msg.contains("PRIV_CORE_START_RESULT")).count();
     assertEquals(1, receipts);
-    String text = logs.stream().map(row -> row.msg)
-        .collect(java.util.stream.Collectors.joining("\n"));
+    String text =
+        logs.stream().map(row -> row.msg).collect(java.util.stream.Collectors.joining("\n"));
     assertTrue(text.contains("READY"));
     assertFalse(text.contains(TOKEN));
     assertFalse(text.contains(INSTANCE));
