@@ -340,7 +340,7 @@ public final class NativeDataActivity extends AppCompatActivity {
     LinearLayout actions = page.card();
     page.entry(
         actions,
-        t("跨版本迁移", "Move data between versions"),
+        t("跨版本迁移", "Migrate data"),
         t(
             "直接迁移设置，可选对话与 API Key",
             "Move settings directly, with optional conversations and API key"),
@@ -703,9 +703,16 @@ public final class NativeDataActivity extends AppCompatActivity {
     hint.setPadding(0, dp(6), 0, 0);
     stepTarget.addView(hint);
     page.button(stepTarget, t("选择备份文件", "Choose a backup file"), true, this::pickRestore);
-    if (pending.incomingUri != null)
-      page.button(
-          stepTarget, t("继续接收的备份", "Continue received backup"), false, this::retryIncomingRestore);
+    if (pending.incomingUri != null) {
+      page.button(stepTarget, t("继续接收", "Continue import"), false, this::retryIncomingRestore);
+      TextView incomingHint = page.text("", 13, R.color.shell_text_secondary);
+      stepTarget.addView(incomingHint);
+      InfoHint.bind(
+          incomingHint,
+          t("跨版本迁移", "Migrate data"),
+          t("接收说明", "Import details"),
+          t("请等待当前作业结束，再点“继续接收”。", "Wait for the current work, then tap Continue import."));
+    }
     page.button(
         stepTarget,
         t("查看本机自动备份", "View local automatic backups"),
@@ -1385,10 +1392,7 @@ public final class NativeDataActivity extends AppCompatActivity {
 
   private void retryIncomingRestore() {
     if (jobs.state().busy || pending.protectionBusy) {
-      status.setText(
-          t(
-              "请等待当前作业结束，再点“继续接收的备份”。",
-              "Wait for the current work, then tap Continue received backup."));
+      showIncomingBusy();
       return;
     }
     if (pending.restoreProbe.getValue() != null) consumeRestoreProbe();
@@ -1402,15 +1406,17 @@ public final class NativeDataActivity extends AppCompatActivity {
     RestoreProbe result = pending.restoreProbe.getValue();
     if (result == null) return;
     if (jobs.state().busy) {
-      status.setText(
-          t(
-              "请等待当前作业结束，再点“继续接收的备份”。",
-              "Wait for the current work, then tap Continue received backup."));
+      showIncomingBusy();
       return;
     }
     pending.restoreProbe.setValue(null);
     pending.incomingUri = null;
     enterRestoreOptions(result.uri, result.copy, result.needsOriginal, result.automatic);
+  }
+
+  private void showIncomingBusy() {
+    String summary = t("等待作业", "Waiting for work");
+    UiMotion.crossFadeText(status, summary);
   }
 
   private void restorePassword(Uri uri, String copy) {

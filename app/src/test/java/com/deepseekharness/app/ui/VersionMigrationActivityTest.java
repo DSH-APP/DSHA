@@ -220,4 +220,124 @@ public class VersionMigrationActivityTest {
       for (int i = 0; i < group.getChildCount(); i++) collectChecks(group.getChildAt(i), result);
     }
   }
+
+  @Test
+  public void migrationDetailsStayBehindShortHintsAndSelectionShowsCurrentStatus() {
+    var controller = Robolectric.buildActivity(VersionMigrationActivity.class, new Intent());
+    controller.get().setTheme(com.deepseekharness.app.R.style.Theme_DeepseekHarness);
+    controller.create().start().resume().visible();
+    java.util.List<android.widget.TextView> labels = new java.util.ArrayList<>();
+    collectLabels(controller.get().findViewById(android.R.id.content), labels);
+    assertFalse(labels.stream().anyMatch(v -> v.getText().toString().contains("Download/DSHA")));
+    var hint =
+        labels.stream().filter(v -> "迁移说明".contentEquals(v.getText())).findFirst().orElseThrow();
+    assertTrue(hint.isClickable());
+    hint.performClick();
+    var dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+    labels.clear();
+    collectLabels(dialog.findViewById(android.R.id.content), labels);
+    assertTrue(labels.stream().anyMatch(v -> v.getText().toString().contains("未加密")));
+    dialog.dismiss();
+    java.util.List<android.widget.CheckBox> options = new java.util.ArrayList<>();
+    collectChecks(controller.get().findViewById(android.R.id.content), options);
+    options.get(0).setChecked(true);
+    labels.clear();
+    collectLabels(controller.get().findViewById(android.R.id.content), labels);
+    var status =
+        labels.stream().filter(v -> "选择已更新".contentEquals(v.getText())).findFirst().orElseThrow();
+    assertTrue(status.isClickable());
+    status.performClick();
+    dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+    labels.clear();
+    collectLabels(dialog.findViewById(android.R.id.content), labels);
+    assertTrue(labels.stream().anyMatch(v -> v.getText().toString().contains("准备迁移")));
+    dialog.dismiss();
+    controller.pause().stop().destroy();
+  }
+
+  private void collectLabels(
+      android.view.View view, java.util.List<android.widget.TextView> result) {
+    if (view instanceof android.widget.TextView) result.add((android.widget.TextView) view);
+    if (view instanceof android.view.ViewGroup) {
+      var group = (android.view.ViewGroup) view;
+      for (int i = 0; i < group.getChildCount(); i++) collectLabels(group.getChildAt(i), result);
+    }
+  }
+
+  @Test
+  public void migrationTitleUsesTheSelectedLanguageInsteadOfEnglishFallback() {
+    assertEquals(
+        "資料遷移", com.deepseekharness.app.util.UiText.choose("zh-Hant", "跨版本迁移", "Migrate data"));
+    assertEquals(
+        "データ移行", com.deepseekharness.app.util.UiText.choose("ja", "跨版本迁移", "Migrate data"));
+  }
+
+  @Test
+  public void migrationWarningsAndRetryActionsAreLocalizedForEveryAdditionalLanguage() {
+    String[][] messages = {
+      {"跨版本迁移", "Migrate data"},
+      {"迁移说明", "About migration"},
+      {"包含原生 API Key", "Include native API key"},
+      {"签名未核验，请选择可信版本", "Signature not verified; choose a trusted version"},
+      {
+        "将停止本版本的运行任务并导出所选数据。副本未加密，可能包含 API 凭据，仅交给你信任的版本。接收后仍需检查并确认恢复。",
+        "This stops this app's running tasks and exports the selected data. The unencrypted copy may contain API credentials; choose a version you trust. The recipient still requires restore review and confirmation."
+      },
+      {"请等待当前作业结束，再点“继续接收”。", "Wait for the current work, then tap Continue import."}
+    };
+    for (String language : new String[] {"zh-Hant", "ja", "ko", "ru", "fr", "pt", "ar", "la"}) {
+      for (String[] message : messages) {
+        assertNotEquals(
+            language + ": " + message[0],
+            message[1],
+            com.deepseekharness.app.util.UiText.choose(language, message[0], message[1]));
+      }
+    }
+  }
+
+  @Test
+  public void ownedMigrationStatesShowShortConclusionsWithClickableDetails() throws Exception {
+    var controller = Robolectric.buildActivity(VersionMigrationActivity.class, new Intent());
+    controller.get().setTheme(com.deepseekharness.app.R.style.Theme_DeepseekHarness);
+    controller.create().start().resume().visible();
+    var pending =
+        new androidx.lifecycle.ViewModelProvider(controller.get())
+            .get(VersionMigrationActivity.Pending.class);
+    pending.job = "owned";
+    var constructor =
+        com.deepseekharness.app.backup.NativeBackupJobs.State.class.getDeclaredConstructor(
+            String.class,
+            String.class,
+            String.class,
+            String.class,
+            String.class,
+            long.class,
+            long.class,
+            boolean.class);
+    constructor.setAccessible(true);
+    var changed =
+        VersionMigrationActivity.class.getDeclaredMethod(
+            "changed", com.deepseekharness.app.backup.NativeBackupJobs.State.class);
+    changed.setAccessible(true);
+    Object[][] states = {
+      {true, "", "", "准备中"},
+      {false, "", "EXPORT_FAILED", "未完成"},
+      {false, "COMPLETE", "", "副本就绪"}
+    };
+    for (Object[] row : states) {
+      changed.invoke(
+          controller.get(),
+          constructor.newInstance("owned", "EXPORTING", row[1], row[2], "", 0L, 0L, row[0]));
+      java.util.List<android.widget.TextView> labels = new java.util.ArrayList<>();
+      collectLabels(controller.get().findViewById(android.R.id.content), labels);
+      var status =
+          labels.stream()
+              .filter(v -> row[3].equals(v.getText().toString()))
+              .findFirst()
+              .orElseThrow();
+      assertTrue(status.isClickable());
+      assertTrue(status.getText().length() <= 5);
+    }
+    controller.pause().stop().destroy();
+  }
 }

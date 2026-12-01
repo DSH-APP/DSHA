@@ -689,7 +689,7 @@ public final class OnboardingActivity extends AppCompatActivity {
     kit.add(
         content,
         kit.secondary(
-            UiText.choose("从其他版本迁入", "Import from another version"),
+            UiText.choose("迁入数据", "Import data"),
             v -> startActivity(new Intent(this, VersionMigrationActivity.class))),
         10);
     TextView badge =

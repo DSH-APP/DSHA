@@ -78,19 +78,13 @@ public final class VersionMigrationActivity extends AppCompatActivity {
     }
     pending = new ViewModelProvider(this).get(Pending.class);
     jobs = NativeBackupJobs.get(this);
-    CardPage page =
-        new CardPage(
-            this,
-            t("跨版本迁移", "Move data between versions"),
-            t(
-                "直接交给另一个版本，无需手动查找备份文件。",
-                "Send data to another version without finding the backup file yourself."));
-    UiNavigation.addHeader(this, page.root, t("跨版本迁移", "Move data between versions"), this::finish);
+    CardPage page = new CardPage(this, t("跨版本迁移", "Migrate data"), null);
+    UiNavigation.addHeader(this, page.root, t("跨版本迁移", "Migrate data"), this::finish);
     var card = page.card();
-    page.button(card, t("从其他版本迁入", "Import from another version"), false, () -> openChooser(null));
+    page.button(card, t("迁入数据", "Import data"), false, () -> openChooser(null));
     page.button(
         card,
-        t("选择已有备份", "Choose an existing backup"),
+        t("选择备份", "Choose backup"),
         false,
         () ->
             startActivity(
@@ -107,25 +101,27 @@ public final class VersionMigrationActivity extends AppCompatActivity {
     key.setTextColor(getColor(R.color.shell_text));
     key.setChecked(pending.includeKey);
     options.addView(key);
-    options.addView(
-        page.text(
-            t(
+    TextView explanation = page.text("", 13, R.color.shell_text_secondary);
+    options.addView(explanation);
+    InfoHint.bind(
+        explanation,
+        t("跨版本迁移", "Migrate data"),
+        t("迁移说明", "About migration"),
+        t(
                 "默认迁移设置。备份可能含有 Web 或插件凭据；系统权限不随数据迁移。",
-                "Settings are included by default. Web or plugin credentials may be present. System permissions are not transferred."),
-            13,
-            R.color.shell_text_secondary));
-    options.addView(
-        page.text(
-            t(
+                "Settings are included by default. Web or plugin credentials may be present. System permissions are not transferred.")
+            + "\n\n"
+            + t(
                 "迁移副本会保留在 Download/DSHA，未加密。完成后可自行删除；旧版原数据保留。两边需安装支持迁移的版本，历史版本可用普通备份恢复。",
-                "An unencrypted migration copy remains in Download/DSHA; you may delete it afterwards. Original data is retained. Both apps need migration support; older versions can use normal backup and restore."),
-            13,
-            R.color.shell_text_secondary));
+                "An unencrypted migration copy remains in Download/DSHA; you may delete it afterwards. Original data is retained. Both apps need migration support; older versions can use normal backup and restore."));
     if (recipient != null)
       options.addView(
           page.text(t("接收版本：", "Recipient: ") + recipient, 13, R.color.shell_text_secondary));
     status = page.text("", 13, R.color.shell_text_secondary);
-    page.content.addView(status);
+    page.card().addView(status);
+    showStatus(
+        t("待准备", "Not prepared"),
+        t("请选择迁移范围，再准备副本。", "Choose the data to migrate, then prepare a copy."));
     export =
         page.button(
             page.footer,
@@ -149,13 +145,14 @@ public final class VersionMigrationActivity extends AppCompatActivity {
     send =
         page.button(
             page.footer,
-            t("选择接收版本", "Choose receiving version"),
+            t("选择版本", "Choose app"),
             false,
             () -> {
               Uri archive = jobs.verifiedExportUri(pending.job);
               if (archive != null) openChooser(archive);
               else
-                status.setText(
+                showStatus(
+                    t("副本失效", "Copy expired"),
                     t(
                         "所选副本已失效，请重新准备迁移。",
                         "The selected copy is no longer current. Prepare migration again."));
@@ -163,7 +160,7 @@ public final class VersionMigrationActivity extends AppCompatActivity {
     send.setEnabled(false);
     page.button(
         page.footer,
-        t("取消本次迁移作业", "Cancel this migration job"),
+        t("取消迁移", "Cancel migration"),
         false,
         () -> {
           synchronized (jobs) {
@@ -176,7 +173,8 @@ public final class VersionMigrationActivity extends AppCompatActivity {
         (button, checked) -> {
           pending.select(conversations.isChecked(), key.isChecked());
           send.setEnabled(jobs.verifiedExportUri(pending.job) != null);
-          status.setText(
+          showStatus(
+              t("选择已更新", "Selection updated"),
               t(
                   "选择已更新，请按所选范围准备迁移。",
                   "Selection updated. Prepare migration for the selected data."));
@@ -189,7 +187,8 @@ public final class VersionMigrationActivity extends AppCompatActivity {
   private void startExport(NativeDataLocations.Selection selected) {
     synchronized (jobs) {
       if (!jobs.exportToDownloads(selected, false)) {
-        status.setText(
+        showStatus(
+            t("暂不可用", "Unavailable"),
             t(
                 "当前无法开始迁移，请先完成其他作业或处理维护提示。",
                 "Cannot start migration. Finish other work or resolve maintenance first."));
@@ -211,19 +210,22 @@ public final class VersionMigrationActivity extends AppCompatActivity {
     send.setEnabled(jobs.verifiedExportUri(pending.job) != null);
     if (!state.id.equals(pending.job) || pending.job.isEmpty()) return;
     if (state.busy) {
-      status.setText(
+      showStatus(
+          t("准备中", "Preparing"),
           t("正在安全停止任务并准备迁移副本…", "Safely stopping tasks and preparing a migration copy…"));
       return;
     }
     if (!VersionMigrationPolicy.ready(
         pending.job, state.id, false, state.result, state.error, true)) {
-      status.setText(
+      showStatus(
+          t("未完成", "Incomplete"),
           t(
               "迁移副本未完成，原数据保留。可重试或使用普通备份。",
               "Migration copy incomplete; original data retained. Retry or use normal backup."));
       return;
     }
-    status.setText(
+    showStatus(
+        t("副本就绪", "Copy ready"),
         t(
             "副本已就绪，请选择接收版本；尚未恢复到对方。",
             "Copy ready. Choose the recipient; its data has not been restored yet."));
@@ -253,7 +255,8 @@ public final class VersionMigrationActivity extends AppCompatActivity {
                 labels,
                 (dialog, which) -> {
                   if (archive != null && !archive.equals(jobs.verifiedExportUri(pending.job))) {
-                    status.setText(
+                    showStatus(
+                        t("副本失效", "Copy expired"),
                         t(
                             "副本已失效，请重新准备迁移。",
                             "The copy is no longer current. Prepare migration again."));
@@ -262,22 +265,30 @@ public final class VersionMigrationActivity extends AppCompatActivity {
                   try {
                     startActivity(targets.get(which));
                   } catch (RuntimeException unavailable) {
-                    status.setText(
+                    showStatus(
+                        t("打开失败", "Could not open"),
                         t("无法打开所选版本，请重试。", "Could not open the selected version. Retry."));
                   }
                 })
             .setNegativeButton(t("取消", "Cancel"), null)
             .show();
       } else
-        status.setText(
+        showStatus(
+            t("未找到版本", "No app found"),
             t(
                 "没有找到支持迁移的其他版本。请安装支持此功能的版本，或使用已有备份恢复。",
                 "No other migration-capable version found. Install one or restore an existing backup."));
     } catch (Exception unavailable) {
-      status.setText(
+      showStatus(
+          t("打开失败", "Could not open"),
           t(
               "无法打开迁移目标，请重试或使用已有备份。",
               "Could not open migration target. Retry or use an existing backup."));
     }
+  }
+
+  private void showStatus(String summary, String details) {
+    UiMotion.crossFadeText(status, summary);
+    InfoHint.bindOnSurface(status, t("跨版本迁移", "Migrate data"), summary, details);
   }
 }
