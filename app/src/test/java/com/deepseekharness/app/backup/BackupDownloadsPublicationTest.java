@@ -145,6 +145,25 @@ public final class BackupDownloadsPublicationTest {
   }
 
   @Test
+  public void verifiedDownloadCanBeHandedOffWithoutReadingMovingOperationMetadata()
+      throws Exception {
+    var published = publish();
+    var receipt = new VerifiedExportHandoff("export-job", published.uri, true);
+    var complete =
+        new NativeBackupJobs.State(
+            "export-job", "FINISHED", "COMPLETE", "", "portable.dshbak", 1, 4, false);
+    assertEquals(published.uri, receipt.forJob("export-job", complete));
+    assertNull(receipt.forJob("other", complete));
+    assertNull(
+        new VerifiedExportHandoff("export-job", published.uri, false)
+            .forJob("export-job", complete));
+    assertNull(
+        receipt.forJob(
+            "export-job",
+            new NativeBackupJobs.State("export-job", "FAILED", "", "FAILED", "", 0, 0, false)));
+  }
+
+  @Test
   public void uuidFileIsReadBackBeforePublishingAndStreamsAreClosed() throws Exception {
     var result = publish();
     assertEquals(NAME, result.displayName);
