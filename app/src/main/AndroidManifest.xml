@@ -41,6 +41,8 @@
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <queries>
+        <intent><action android:name="com.deepseekharness.app.action.MIGRATE_DATA" /></intent>
+        <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="application/gzip" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <package android:name="moe.shizuku.privileged.api" />
         <!-- Stellar 是兼容 Shizuku 协议的管理器（不声明 API_V23）；包可见性缺失会让安装检查查不到。 -->
@@ -127,6 +129,25 @@
         <receiver android:name=".AgentTaskStopReceiver" android:exported="false" />
         <receiver android:name=".AgentTaskAnswerReceiver" android:exported="false" />
         <activity android:name=".ui.NativeDataActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.VersionMigrationActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="com.deepseekharness.app.action.MIGRATE_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-gzip" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-gzip" />
+            </intent-filter>
+        </activity>
         <activity android:name=".ui.WorkspaceFilesActivity" android:exported="false" />
         <activity android:name=".ui.FileTransfersActivity" android:exported="false" />
         <service android:name=".transfer.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />

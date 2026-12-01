@@ -16058,5 +16058,343 @@
     "files": [
       "app/src/main/java/com/deepseekharness/app/ui/DeviceGrantsFragment.java"
     ]
+  },
+  {
+    "id": "mig290_001",
+    "zh": "无法打开恢复入口，请在数据与备份中重试。",
+    "en": "Could not open restore. Try Backup and restore.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_002",
+    "zh": "请选择单个可读取的备份文件。",
+    "en": "Choose one readable backup file.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_003",
+    "zh": "跨版本迁移",
+    "en": "Migrate data",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java",
+      "app/src/main/java/com/deepseekharness/app/ui/NativeDataActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_004",
+    "zh": "迁入数据",
+    "en": "Import data",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java",
+      "app/src/main/java/com/deepseekharness/app/ui/OnboardingActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_005",
+    "zh": "选择备份",
+    "en": "Choose backup",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_006",
+    "zh": "同时迁移对话、附件和用户插件",
+    "en": "Also include conversations, attachments and user plugins",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_007",
+    "zh": "包含原生 API Key",
+    "en": "Include native API key",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_008",
+    "zh": "迁移说明",
+    "en": "About migration",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_009",
+    "zh": "默认迁移设置。备份可能含有 Web 或插件凭据；系统权限不随数据迁移。",
+    "en": "Settings are included by default. Web or plugin credentials may be present. System permissions are not transferred.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_010",
+    "zh": "迁移副本会保留在 Download/DSHA，未加密。完成后可自行删除；旧版原数据保留。两边需安装支持迁移的版本，历史版本可用普通备份恢复。",
+    "en": "An unencrypted migration copy remains in Download/DSHA; you may delete it afterwards. Original data is retained. Both apps need migration support; older versions can use normal backup and restore.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_011",
+    "zh": "接收版本：",
+    "en": "Recipient: ",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_012",
+    "zh": "待准备",
+    "en": "Not prepared",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_013",
+    "zh": "请选择迁移范围，再准备副本。",
+    "en": "Choose the data to migrate, then prepare a copy.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_014",
+    "zh": "准备迁移",
+    "en": "Prepare migration",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_015",
+    "zh": "将停止本版本的运行任务并导出所选数据。副本未加密，可能包含 API 凭据，仅交给你信任的版本。接收后仍需检查并确认恢复。",
+    "en": "This stops this app's running tasks and exports the selected data. The unencrypted copy may contain API credentials; choose a version you trust. The recipient still requires restore review and confirmation.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_016",
+    "zh": "选择版本",
+    "en": "Choose app",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_017",
+    "zh": "副本失效",
+    "en": "Copy expired",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_018",
+    "zh": "所选副本已失效，请重新准备迁移。",
+    "en": "The selected copy is no longer current. Prepare migration again.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_019",
+    "zh": "取消迁移",
+    "en": "Cancel migration",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_020",
+    "zh": "选择已更新",
+    "en": "Selection updated",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_021",
+    "zh": "选择已更新，请按所选范围准备迁移。",
+    "en": "Selection updated. Prepare migration for the selected data.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_022",
+    "zh": "暂不可用",
+    "en": "Unavailable",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_023",
+    "zh": "当前无法开始迁移，请先完成其他作业或处理维护提示。",
+    "en": "Cannot start migration. Finish other work or resolve maintenance first.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_024",
+    "zh": "准备中",
+    "en": "Preparing",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_025",
+    "zh": "正在安全停止任务并准备迁移副本…",
+    "en": "Safely stopping tasks and preparing a migration copy…",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_026",
+    "zh": "迁移副本未完成，原数据保留。可重试或使用普通备份。",
+    "en": "Migration copy incomplete; original data retained. Retry or use normal backup.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_027",
+    "zh": "副本就绪",
+    "en": "Copy ready",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_028",
+    "zh": "副本已就绪，请选择接收版本；尚未恢复到对方。",
+    "en": "Copy ready. Choose the recipient; its data has not been restored yet.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_029",
+    "zh": "签名未核验，请选择可信版本",
+    "en": "Signature not verified; choose a trusted version",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_030",
+    "zh": "选择旧版本",
+    "en": "Choose previous version",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_031",
+    "zh": "选择接收版本",
+    "en": "Choose receiving version",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_032",
+    "zh": "副本已失效，请重新准备迁移。",
+    "en": "The copy is no longer current. Prepare migration again.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_033",
+    "zh": "打开失败",
+    "en": "Could not open",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_034",
+    "zh": "无法打开所选版本，请重试。",
+    "en": "Could not open the selected version. Retry.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_035",
+    "zh": "未找到版本",
+    "en": "No app found",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_036",
+    "zh": "没有找到支持迁移的其他版本。请安装支持此功能的版本，或使用已有备份恢复。",
+    "en": "No other migration-capable version found. Install one or restore an existing backup.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_037",
+    "zh": "无法打开迁移目标，请重试或使用已有备份。",
+    "en": "Could not open migration target. Retry or use an existing backup.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/VersionMigrationActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_038",
+    "zh": "直接迁移设置，可选对话与 API Key",
+    "en": "Move settings directly, with optional conversations and API key",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/NativeDataActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_039",
+    "zh": "继续接收",
+    "en": "Continue import",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/NativeDataActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_040",
+    "zh": "接收说明",
+    "en": "Import details",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/NativeDataActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_041",
+    "zh": "等待作业",
+    "en": "Waiting for work",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/NativeDataActivity.java"
+    ]
+  },
+  {
+    "id": "mig290_042",
+    "zh": "请等待当前作业结束，再点“继续接收”。",
+    "en": "Wait for the current work, then tap Continue import.",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/NativeDataActivity.java"
+    ]
   }
 ]

@@ -17,6 +17,19 @@ import java.util.*;
 
 /** 原生数据入口不等待 Ubuntu 或网页；界面只传递参数并观察应用级作业。 */
 public final class NativeDataActivity extends AppCompatActivity {
+  static final class RestoreProbe {
+    final Uri uri;
+    final String copy;
+    final boolean needsOriginal, automatic;
+
+    RestoreProbe(Uri uri, String copy, boolean needsOriginal, boolean automatic) {
+      this.uri = uri;
+      this.copy = copy;
+      this.needsOriginal = needsOriginal;
+      this.automatic = automatic;
+    }
+  }
+
   public static final class Pending extends ViewModel {
     char[] password;
     NativeDataLocations.Selection selection;
@@ -29,6 +42,9 @@ public final class NativeDataActivity extends AppCompatActivity {
     int restoreStep;
     String restoreJob = "", restoreUri, restoreCopy, restoreName = "";
     boolean restoreNeedsOriginal, restoreAutomatic;
+    String incomingUri;
+    final androidx.lifecycle.MutableLiveData<RestoreProbe> restoreProbe =
+        new androidx.lifecycle.MutableLiveData<>();
 
     /** 预检（PREVIEW）时记下的总量：恢复进度用真实已复制字节 / 条目算百分比。 */
     long restoreTotalEntries, restoreTotalBytes;
@@ -184,6 +200,10 @@ public final class NativeDataActivity extends AppCompatActivity {
     projects = pending.projects;
     jobs = NativeBackupJobs.get(this);
     String mode = getIntent().getStringExtra("data_mode");
+    if (pending.restoreStep == 0
+        && pending.incomingUri == null
+        && getIntent().hasExtra("restore_uri"))
+      pending.incomingUri = getIntent().getStringExtra("restore_uri");
     boolean exportOnly = "export".equals(mode),
         restoreOnly = "restore".equals(mode),
         backupMode = "backup".equals(mode);
@@ -279,6 +299,11 @@ public final class NativeDataActivity extends AppCompatActivity {
         value -> {
           if (value != null && !value.isEmpty()) status.setText(errorText(value));
         });
+    pending.restoreProbe.observe(
+        this,
+        result -> {
+          if (result != null) consumeRestoreProbe();
+        });
     if (saved == null
         && (getIntent().hasExtra("auto_restore_id") || getIntent().hasExtra("auto_export_id")))
       page.root.post(this::automaticCopy);
@@ -288,12 +313,7 @@ public final class NativeDataActivity extends AppCompatActivity {
           () -> {
             if (!isFinishing() && !isDestroyed()) chooseExport(true, null);
           });
-    if (saved == null && getIntent().hasExtra("restore_uri")) {
-      Uri input = Uri.parse(getIntent().getStringExtra("restore_uri"));
-      if ("content".equals(input.getScheme()))
-        new android.os.Handler(android.os.Looper.getMainLooper())
-            .post(() -> restorePassword(input));
-    }
+    if (saved == null && pending.incomingUri != null) page.root.post(this::retryIncomingRestore);
   }
 
   // ===================== 页面骨架 =====================
@@ -318,6 +338,14 @@ public final class NativeDataActivity extends AppCompatActivity {
   /** 救援与维护工具（默认）及「备份与恢复」：分组入口，操作仍走原确认弹窗。 */
   private void actionsPage(boolean backupMode) {
     LinearLayout actions = page.card();
+    page.entry(
+        actions,
+        t("跨版本迁移", "Migrate data"),
+        t(
+            "直接迁移设置，可选对话与 API Key",
+            "Move settings directly, with optional conversations and API key"),
+        R.drawable.ic_ui_import,
+        () -> startActivity(new android.content.Intent(this, VersionMigrationActivity.class)));
     page.entry(
         actions,
         t("导出应用数据", "Export application data"),
@@ -675,6 +703,16 @@ public final class NativeDataActivity extends AppCompatActivity {
     hint.setPadding(0, dp(6), 0, 0);
     stepTarget.addView(hint);
     page.button(stepTarget, t("选择备份文件", "Choose a backup file"), true, this::pickRestore);
+    if (pending.incomingUri != null) {
+      page.button(stepTarget, t("继续接收", "Continue import"), false, this::retryIncomingRestore);
+      TextView incomingHint = page.text("", 13, R.color.shell_text_secondary);
+      stepTarget.addView(incomingHint);
+      InfoHint.bind(
+          incomingHint,
+          t("跨版本迁移", "Migrate data"),
+          t("接收说明", "Import details"),
+          t("请等待当前作业结束，再点“继续接收”。", "Wait for the current work, then tap Continue import."));
+    }
     page.button(
         stepTarget,
         t("查看本机自动备份", "View local automatic backups"),
@@ -1352,6 +1390,35 @@ public final class NativeDataActivity extends AppCompatActivity {
     restorePassword(uri, null);
   }
 
+  private void retryIncomingRestore() {
+    if (jobs.state().busy || pending.protectionBusy) {
+      showIncomingBusy();
+      return;
+    }
+    if (pending.restoreProbe.getValue() != null) consumeRestoreProbe();
+    else if (pending.incomingUri != null) {
+      Uri uri = Uri.parse(pending.incomingUri);
+      if ("content".equals(uri.getScheme())) restorePassword(uri);
+    }
+  }
+
+  private void consumeRestoreProbe() {
+    RestoreProbe result = pending.restoreProbe.getValue();
+    if (result == null) return;
+    if (jobs.state().busy) {
+      showIncomingBusy();
+      return;
+    }
+    pending.restoreProbe.setValue(null);
+    pending.incomingUri = null;
+    enterRestoreOptions(result.uri, result.copy, result.needsOriginal, result.automatic);
+  }
+
+  private void showIncomingBusy() {
+    String summary = t("等待作业", "Waiting for work");
+    UiMotion.crossFadeText(status, summary);
+  }
+
   private void restorePassword(Uri uri, String copy) {
     if (jobs.state().busy || pending.protectionBusy) return;
     pending.protectionBusy = true;
@@ -1378,18 +1445,11 @@ public final class NativeDataActivity extends AppCompatActivity {
                       DocumentStreams.input(getContentResolver(), uri, probe)) {
                     protectedInput = PortableBackupEnvelope.passwordProtected(input, probe);
                   }
-                boolean needsOriginal = protectedInput && !automatic, localAutomatic = automatic;
-                runOnUiThread(
-                    () -> {
-                      if (!isFinishing() && !isDestroyed())
-                        enterRestoreOptions(uri, copy, needsOriginal, localAutomatic);
-                    });
+                if (!probe.isCancelled())
+                  owner.restoreProbe.postValue(
+                      new RestoreProbe(uri, copy, protectedInput && !automatic, automatic));
               } catch (Exception error) {
-                runOnUiThread(
-                    () -> {
-                      if (!isFinishing() && !isDestroyed())
-                        status.setText(errorText(BackupErrorCode.from(error)));
-                    });
+                owner.previewError.postValue(BackupErrorCode.from(error));
               } finally {
                 owner.protectionBusy = false;
                 if (owner.protectionControl == probe) owner.protectionControl = null;

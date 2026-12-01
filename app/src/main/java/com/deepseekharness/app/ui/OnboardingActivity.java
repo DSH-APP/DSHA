@@ -686,6 +686,12 @@ public final class OnboardingActivity extends AppCompatActivity {
         kit.heading(getString(R.string.ui2_welcome_title0), true),
         kit.shortScreen() ? 6 : 12);
     kit.add(content, kit.lead(getString(R.string.ui2_welcome_lead0)), 10);
+    kit.add(
+        content,
+        kit.secondary(
+            UiText.choose("迁入数据", "Import data"),
+            v -> startActivity(new Intent(this, VersionMigrationActivity.class))),
+        10);
     TextView badge =
         kit.bold(
             getString(

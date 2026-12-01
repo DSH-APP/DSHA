@@ -75,6 +75,7 @@ public final class NativeBackupJobs {
   private final Handler main = new Handler(Looper.getMainLooper());
   private final WorkerQuiescence workers = new WorkerQuiescence();
   private State state = new State("", "IDLE", "", "", "", 0, 0, false);
+  private volatile VerifiedExportHandoff exportHandoff;
   private BackupControl control;
   private File task;
   private long lastProgress;
@@ -185,6 +186,12 @@ public final class NativeBackupJobs {
 
   public synchronized State state() {
     return state;
+  }
+
+  /** 只交接本进程当前作业真正完成的导出；重启不重放旧迁移。 */
+  public synchronized Uri verifiedExportUri(String ownedOperation) {
+    var receipt = exportHandoff;
+    return receipt == null ? null : receipt.forJob(ownedOperation, state);
   }
 
   /** 只读小型记录供界面选择；选择后的工作线程还必须复核完整加密文件摘要。 */
@@ -993,6 +1000,12 @@ public final class NativeBackupJobs {
                     AutomaticBackups.recordError(context, code(retained));
                   }
                 }
+                if (!automatic && exported != null)
+                  exportHandoff =
+                      new VerifiedExportHandoff(
+                          owned.getName(),
+                          savedToDownloads ? exported.uri : actualDestination,
+                          exported.readback);
                 update(
                     "FINISHED",
                     result,
