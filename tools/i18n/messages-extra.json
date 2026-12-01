@@ -16058,5 +16058,21 @@
     "files": [
       "app/src/main/java/com/deepseekharness/app/ui/DeviceGrantsFragment.java"
     ]
+  },
+  {
+    "id": "isl_support_unconfirmed",
+    "zh": "支持未确认",
+    "en": "Unconfirmed",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/IslandFragment.java"
+    ]
+  },
+  {
+    "id": "isl_support_unconfirmed_hint",
+    "zh": "仍会尝试显示，实际效果由系统决定",
+    "en": "Will try; display depends on the system",
+    "files": [
+      "app/src/main/java/com/deepseekharness/app/ui/IslandFragment.java"
+    ]
   }
 ]

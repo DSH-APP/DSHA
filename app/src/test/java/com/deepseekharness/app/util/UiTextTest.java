@@ -47,6 +47,27 @@ public class UiTextTest {
   }
 
   @Test
+  public void unknownIslandSupportKeepsLocalizedStatusInsteadOfEnglishFallback() {
+    String[][] expected = {
+      {"zh-Hant", "支援未確認", "仍會嘗試顯示，實際效果由系統決定"},
+      {"ru", "Не подтверждено", "Попробуем показать; результат зависит от системы"},
+      {"ja", "対応未確認", "表示を試みますが、実際の表示はシステムによって決まります"},
+      {"ko", "지원 미확인", "표시를 시도하지만 실제 표시는 시스템에 따라 달라집니다"},
+      {"ar", "الدعم غير مؤكد", "سنحاول العرض، لكن النتيجة تعتمد على النظام"},
+      {"pt", "Não confirmado", "Tentaremos mostrar; o resultado depende do sistema"},
+      {"la", "Non confirmatum", "Ostendere conabimur; eventus a systemate pendet"},
+      {"fr", "Non confirmé", "Affichage tenté ; le résultat dépend du système"}
+    };
+    for (String[] row : expected) {
+      assertEquals(row[0], row[1], UiText.choose(row[0], "支持未确认", "Unconfirmed"));
+      assertEquals(
+          row[0],
+          row[2],
+          UiText.choose(row[0], "仍会尝试显示，实际效果由系统决定", "Will try; display depends on the system"));
+    }
+  }
+
+  @Test
   public void labelsSwitchAndActionArraysKeepTheirKeys() {
     String[] actions = {"删除插件", "复制插件名称"};
     UiText.setLanguage("en");
