@@ -158,6 +158,63 @@ public final class BrowserPageKeeperTest {
   }
 
   @Test
+  public void routerTaskRemovalKeepsTheAttachedPageWithoutNavigation() {
+    removeTask(new android.content.Intent(first, AppEntryRouterActivity.class));
+    assertSame(retained, keeper.page());
+    assertSame(page, retained.view);
+    assertEquals(0, page.destroyed);
+    assertEquals(1, page.navigations);
+    assertEquals(0, keeper.retires());
+  }
+
+  @Test
+  public void routerTaskRemovalKeepsTheDetachedPageForTheNextOwner() {
+    assertTrue(keeper.detach(first, BrowserPageKeeper.REASON_SYSTEM));
+    removeTask(new android.content.Intent(first, AppEntryRouterActivity.class));
+    assertTrue(keeper.hasDetachedPage());
+    assertSame(retained, keeper.acquire(second));
+    assertEquals(0, page.destroyed);
+    assertEquals(1, page.navigations);
+  }
+
+  @Test
+  public void mainTaskRemovalStillRetiresTheKeptPage() {
+    removeTask(new android.content.Intent(first, MainActivity.class));
+    assertNull(keeper.page());
+    assertEquals(1, page.destroyed);
+  }
+
+  @Test
+  public void unknownTaskRemovalStillRetiresTheKeptPage() {
+    removeTask(null);
+    assertNull(keeper.page());
+    assertEquals(1, page.destroyed);
+  }
+
+  @Test
+  public void implicitTaskRemovalStillRetiresTheKeptPage() {
+    removeTask(new android.content.Intent("com.deepseekharness.app.entry"));
+    assertNull(keeper.page());
+    assertEquals(1, page.destroyed);
+  }
+
+  @Test
+  public void sameRouterClassFromAnotherPackageDoesNotExemptTaskRemoval() {
+    removeTask(
+        new android.content.Intent()
+            .setComponent(
+                new android.content.ComponentName(
+                    "other.application", AppEntryRouterActivity.class.getName())));
+    assertNull(keeper.page());
+    assertEquals(1, page.destroyed);
+  }
+
+  private void removeTask(android.content.Intent root) {
+    var service = Robolectric.buildService(com.deepseekharness.app.HarnessService.class).get();
+    service.onTaskRemoved(root);
+  }
+
+  @Test
   public void rendererGoneInTheDetachGapRetiresThePage() {
     assertTrue(keeper.detach(first, BrowserPageKeeper.REASON_SYSTEM));
     WebView failed = retained.view;
