@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -625,10 +626,15 @@ public class HarnessService extends Service {
     super.onDestroy();
   }
 
-  /** 用户划掉任务：显式退役实验性保活页面，不依赖进程随后死亡。 */
+  /** 通知中转页自删独立任务不退役网页；真实划卡片及未知来源仍沿用退役行为。 */
   @Override
   public void onTaskRemoved(Intent rootIntent) {
-    com.deepseekharness.app.ui.BrowserPageKeeper.forApplication(this).onTaskRemoved();
+    boolean entryRouter =
+        rootIntent != null
+            && new ComponentName(this, com.deepseekharness.app.ui.AppEntryRouterActivity.class)
+                .equals(rootIntent.getComponent());
+    if (entryRouter) android.util.Log.i("DSHA", "APP_ENTRY_TASK_REMOVED KEEP_PAGE");
+    else com.deepseekharness.app.ui.BrowserPageKeeper.forApplication(this).onTaskRemoved();
     super.onTaskRemoved(rootIntent);
   }
 
