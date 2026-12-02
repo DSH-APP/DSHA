@@ -782,6 +782,15 @@ public class WebProcessManager {
     return saved;
   }
 
+  /** 内核已证明退出/外 UID 时无需解析旧出生内容，但路径、类型和所有者仍必须核验。 */
+  private void validateRetirableIdentity() throws IOException {
+    File file = identityFile();
+    if (Compat.isSymbolicLink(file)) throw new WebStopException(Code.IDENTITY_RECORD_INVALID);
+    if (!file.exists()) return;
+    if (!file.isFile()) throw new WebStopException(Code.IDENTITY_RECORD_VALUE_INVALID);
+    ensureOwnerReadable(file);
+  }
+
   private static boolean mayRetire(ProcessState state, String saved) {
     return com.deepseekharness.app.util.WebStopEvidence.mayRetire(
         com.deepseekharness.app.util.WebStopEvidence.Kind.valueOf(state.kind.name()),
@@ -955,7 +964,12 @@ public class WebProcessManager {
 
   /** 仅隔离仍与本次读取一致的旧记录；保留最后一份编号供诊断。 */
   private void retire(String record) throws IOException {
-    if (record == null || !record.equals(pidRecord())) return;
+    retireIfUnchanged(record);
+  }
+
+  private boolean retireIfUnchanged(String record) throws IOException {
+    if (record == null) return pidRecord() == null;
+    if (!record.equals(pidRecord())) return false;
     File stale = new File(root(), ".dsha-web.pid.stale");
     if (Compat.isSymbolicLink(stale)) throw new WebStopException(Code.PID_STALE_LOCATION_INVALID);
     try {
@@ -967,6 +981,7 @@ public class WebProcessManager {
     if (Compat.isSymbolicLink(identity)) throw new WebStopException(Code.IDENTITY_RECORD_INVALID);
     if (identity.isFile() && !identity.delete())
       throw new WebStopException(Code.IDENTITY_RECORD_RETIRE_FAILED);
+    return true;
   }
 
   public boolean isRunning() {
@@ -1223,14 +1238,15 @@ public class WebProcessManager {
     try {
       if (record != null) {
         int pid = WebProcSel.parsePid(record);
-        if (!mayRetire(inspect(pid), savedIdentity(pid))) return false;
+        ProcessState state = inspect(pid);
+        if (mayRetire(state, null)) validateRetirableIdentity();
+        else if (!mayRetire(state, savedIdentity(pid))) return false;
       }
       if (hasOwnedWeb()) return false;
     } catch (ProcessInspectionException transientState) {
       return false;
     }
-    retire(record);
-    return true;
+    return retireIfUnchanged(record);
   }
 
   /** 在鉴权就绪时记录 PID 的启动时刻，后续复用该编号的进程不继承停止权限。 */
@@ -1446,6 +1462,10 @@ public class WebProcessManager {
 
       public String savedIdentity(int pid) throws IOException {
         return WebProcessManager.this.savedIdentity(pid);
+      }
+
+      public void validateRetirableIdentity() throws IOException {
+        WebProcessManager.this.validateRetirableIdentity();
       }
 
       public ProcessState inspect(int pid) throws IOException {

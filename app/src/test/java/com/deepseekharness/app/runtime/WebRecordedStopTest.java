@@ -48,6 +48,9 @@ public final class WebRecordedStopTest {
         exitAfterQuit,
         exitAfterKill;
     String record = "42", saved = "42 100";
+    boolean corruptIdentity;
+    boolean unsafeIdentity;
+    int identityReads;
     long clock;
     int sentinel, inspections, records, waitFailures;
     final List<Integer> terms = new ArrayList<>();
@@ -89,8 +92,14 @@ public final class WebRecordedStopTest {
       return ++records == recordChangeAt ? "43" : record;
     }
 
-    public String savedIdentity(int pid) {
+    public String savedIdentity(int pid) throws IOException {
+      identityReads++;
+      if (corruptIdentity) throw new IOException("METADATA_LIMIT");
       return saved;
+    }
+
+    public void validateRetirableIdentity() throws IOException {
+      if (unsafeIdentity) throw new IOException("RECORD_FOREIGN_UID");
     }
 
     public boolean requireSavedBirth() {
@@ -398,5 +407,48 @@ public final class WebRecordedStopTest {
     } finally {
       Thread.interrupted();
     }
+  }
+
+  @Test
+  public void exitedProcessDoesNotNeedTheCorruptOldIdentityToRetire() {
+    Io io = new Io();
+    io.corruptIdentity = true;
+    io.current = state(WebProcessManager.Kind.GONE, -1);
+    assertNull(WebRecordedStop.run(io));
+    assertEquals(List.of("42"), io.retired);
+    assertEquals(0, io.identityReads);
+    assertTrue(io.terms.isEmpty());
+  }
+
+  @Test
+  public void foreignUidDoesNotNeedTheCorruptOldIdentityToRetire() {
+    Io io = new Io();
+    io.corruptIdentity = true;
+    io.current =
+        new WebProcessManager.ProcessState(WebProcessManager.Kind.OTHER, null, "other", true);
+    assertNull(WebRecordedStop.run(io));
+    assertEquals(List.of("42"), io.retired);
+    assertEquals(0, io.identityReads);
+    assertTrue(io.terms.isEmpty());
+  }
+
+  @Test
+  public void liveProcessWithCorruptIdentityStillCannotBeSignalled() {
+    Io io = new Io();
+    io.corruptIdentity = true;
+    assertNotNull(WebRecordedStop.run(io));
+    assertTrue(io.retired.isEmpty());
+    assertTrue(io.terms.isEmpty());
+    assertEquals(1, io.identityReads);
+  }
+
+  @Test
+  public void exitedProcessDoesNotPermitRetiringUnsafeIdentityFiles() {
+    Io io = new Io();
+    io.current = state(WebProcessManager.Kind.GONE, -1);
+    io.unsafeIdentity = true;
+    assertNotNull(WebRecordedStop.run(io));
+    assertTrue(io.retired.isEmpty());
+    assertTrue(io.terms.isEmpty());
   }
 }

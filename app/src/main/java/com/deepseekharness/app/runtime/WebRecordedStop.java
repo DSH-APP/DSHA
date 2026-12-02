@@ -33,6 +33,8 @@ final class WebRecordedStop {
 
     String savedIdentity(int pid) throws IOException;
 
+    void validateRetirableIdentity() throws IOException;
+
     /**
      * 强制结束模式必须复核保存的出生身份：缺记录或对不上时不发 SIGKILL。
      *
@@ -87,6 +89,11 @@ final class WebRecordedStop {
         if (record == null) return null;
         int pid = WebProcSel.parsePid(record);
         WebProcessManager.ProcessState state = io.inspect(pid);
+        if (mayRetire(state, null)) {
+          io.validateRetirableIdentity();
+          io.retire(record);
+          return null;
+        }
         String saved = io.savedIdentity(pid);
         if (mayRetire(state, saved)) {
           io.retire(record);
