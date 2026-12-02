@@ -1200,6 +1200,7 @@
     "app/src/test/java/com/deepseekharness/app/runtime/WebSessionExitEvidenceTest.java",
     "app/src/test/java/com/deepseekharness/app/runtime/WebSessionKernelEvidenceTest.java",
     "app/src/test/java/com/deepseekharness/app/runtime/WebStopResultTest.java",
+    "app/src/test/java/com/deepseekharness/app/runtime/WebStoppedIdentityRecoveryTest.java",
     "app/src/test/java/com/deepseekharness/app/saf/SafBridgeTest.java",
     "app/src/test/java/com/deepseekharness/app/saf/SafGrantsTest.java",
     "app/src/test/java/com/deepseekharness/app/saf/SafLocalFilesTest.java",
