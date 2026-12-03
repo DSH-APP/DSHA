@@ -5,10 +5,10 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 
 /** Backup failure location without exception messages, source paths, URIs or user content. */
-final class BackupFailureDiagnostic {
+public final class BackupFailureDiagnostic {
   private BackupFailureDiagnostic() {}
 
-  static String describe(String stage, Throwable error) {
+  public static String describe(String stage, Throwable error) {
     StringBuilder result = new StringBuilder("stage=").append(code(stage));
     Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     append(result, error, "cause", seen);

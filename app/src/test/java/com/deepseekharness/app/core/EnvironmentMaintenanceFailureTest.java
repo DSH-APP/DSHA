@@ -62,7 +62,7 @@ public final class EnvironmentMaintenanceFailureTest {
   }
 
   @Test
-  public void preflightFailureDoesNotReadPrivateExceptionMessage() throws Exception {
+  public void preflightDiagnosticRecordDoesNotReadPrivateExceptionMessage() throws Exception {
     Log.failWrite = false;
     IOException failure = new IOException("private token=synthetic", limit()) {
       @Override public String getMessage() {
