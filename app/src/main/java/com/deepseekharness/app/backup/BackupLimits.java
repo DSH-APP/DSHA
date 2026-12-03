@@ -60,7 +60,33 @@ public final class BackupLimits {
   }
 
   public static long add(long current, long next, long maximum) throws IOException {
-    if (next < 0 || current < 0 || next > maximum - current) throw new IOException("ARCHIVE_LIMIT");
+    return add(current, next, maximum, Measure.QUANTITY);
+  }
+
+  enum Measure {
+    QUANTITY,
+    METADATA_BYTES,
+    PAYLOAD_BYTES,
+    PATH_INDEX_BYTES
+  }
+
+  /** 只携带固定类型和计量，不从异常正文解析用户数据。 */
+  static final class LimitExceeded extends IOException {
+    final long current, increment, maximum;
+    final Measure measure;
+
+    LimitExceeded(long current, long increment, long maximum, Measure measure) {
+      super("ARCHIVE_LIMIT");
+      this.current = current;
+      this.increment = increment;
+      this.maximum = maximum;
+      this.measure = measure;
+    }
+  }
+
+  static long add(long current, long next, long maximum, Measure measure) throws IOException {
+    if (next < 0 || current < 0 || maximum < 0 || current > maximum || next > maximum - current)
+      throw new LimitExceeded(current, next, maximum, measure);
     return current + next;
   }
 }
