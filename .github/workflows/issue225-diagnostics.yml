@@ -15,7 +15,7 @@ jobs:
     with:
       mode: source-only
       handoff: ${{ needs.inputs.outputs.artifact }}
-      tests: '*BackupFailureDiagnosticTest *BackupArchiveTest *BackupErrorCodeTest'
+      tests: '*BackupFailureDiagnosticTest *BackupArchiveTest *BackupErrorCodeTest *EnvironmentMaintenanceFailureTest'
       sunset_test: false
       forks: 1
   normalize:
@@ -33,7 +33,7 @@ jobs:
       - name: Generate canonical sources and descriptor
         run: |
           python3 tools/ci-handoff.py unpack --dir "$RUNNER_TEMP/dsha-handoff"
-          python3 tools/format-java.py --write --files app/src/main/java/com/deepseekharness/app/backup/BackupLimits.java app/src/main/java/com/deepseekharness/app/backup/BackupFailureDiagnostic.java app/src/main/java/com/deepseekharness/app/backup/BackupArchive.java app/src/test/java/com/deepseekharness/app/backup/BackupFailureDiagnosticTest.java
+          python3 tools/format-java.py --write --files app/src/main/java/com/deepseekharness/app/backup/BackupLimits.java app/src/main/java/com/deepseekharness/app/backup/BackupFailureDiagnostic.java app/src/main/java/com/deepseekharness/app/backup/BackupArchive.java app/src/test/java/com/deepseekharness/app/backup/BackupFailureDiagnosticTest.java app/src/main/java/com/deepseekharness/app/core/EnvironmentMaintenance.java app/src/test/java/com/deepseekharness/app/core/EnvironmentMaintenanceFailureTest.java
           python3 tools/prepare-runtime-descriptor.py --write
           python3 tools/verify-runtime-descriptor-source.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -44,4 +44,6 @@ jobs:
             app/src/main/java/com/deepseekharness/app/backup/BackupFailureDiagnostic.java
             app/src/main/java/com/deepseekharness/app/backup/BackupArchive.java
             app/src/test/java/com/deepseekharness/app/backup/BackupFailureDiagnosticTest.java
+            app/src/main/java/com/deepseekharness/app/core/EnvironmentMaintenance.java
+            app/src/test/java/com/deepseekharness/app/core/EnvironmentMaintenanceFailureTest.java
             app/src/main/assets/runtime-descriptor.json

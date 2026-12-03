@@ -1105,6 +1105,7 @@
     "app/src/test/java/com/deepseekharness/app/core/DeviceGrantsSensitiveScreenTest.java",
     "app/src/test/java/com/deepseekharness/app/core/DeviceGrantsTest.java",
     "app/src/test/java/com/deepseekharness/app/core/DiagnosticHistoryTest.java",
+    "app/src/test/java/com/deepseekharness/app/core/EnvironmentMaintenanceFailureTest.java",
     "app/src/test/java/com/deepseekharness/app/core/ExternalBackupDataPresenceTest.java",
     "app/src/test/java/com/deepseekharness/app/core/HarnessControllerRunTest.java",
     "app/src/test/java/com/deepseekharness/app/core/HarnessForegroundRetirementTest.java",
