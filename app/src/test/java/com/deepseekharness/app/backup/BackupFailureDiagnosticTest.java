@@ -46,6 +46,30 @@ public final class BackupFailureDiagnosticTest {
   }
 
   @Test
+  public void fixedMeasuresIdentifyTheLimitWithoutReadingMessages() {
+    for (BackupLimits.Measure measure : BackupLimits.Measure.values()) {
+      try {
+        BackupLimits.add(2, 2, 3, measure);
+        fail("Expected limit refusal");
+      } catch (IOException expected) {
+        String diagnostic = BackupFailureDiagnostic.describe("CAPTURING", expected);
+        assertTrue(diagnostic, diagnostic.contains("limitMeasure=" + measure.name()));
+        assertEquals("ARCHIVE_LIMIT", BackupErrorCode.from(expected));
+      }
+    }
+  }
+
+  @Test
+  public void equalLimitSucceedsAndNegativeInputsRemainRefused() throws Exception {
+    assertEquals(12, BackupLimits.add(10, 2, 12));
+    for (long[] values : new long[][] {{-1, 1, 12}, {1, -1, 12}, {1, 0, Long.MIN_VALUE}}) {
+      IOException refused = exceeded(values[0], values[1], values[2]);
+      assertEquals("ARCHIVE_LIMIT", BackupErrorCode.from(refused));
+      assertFalse(BackupFailureDiagnostic.describe("CAPTURING", refused).contains("limitExcess="));
+    }
+  }
+
+  @Test
   public void localizedFailureShowsProjectBoundaryWithoutMessageOrPath() {
     IOException error = new IOException("等待 /private/user/conversation?token=secret 的进程停止");
     error.setStackTrace(

@@ -326,10 +326,10 @@ public final class BackupArchive {
 
     void add(Record record, int length) throws IOException {
       if (++count > BackupLimits.ENTRIES) throw new IOException("ENTRY_LIMIT");
-      metadata = (int) BackupLimits.add(metadata, length, BackupLimits.METADATA);
-      bytes = BackupLimits.add(bytes, record.size, BackupLimits.BYTES);
+      metadata = (int) BackupLimits.add(metadata, length, BackupLimits.METADATA, BackupLimits.Measure.METADATA_BYTES);
+      bytes = BackupLimits.add(bytes, record.size, BackupLimits.BYTES, BackupLimits.Measure.PAYLOAD_BYTES);
       String key = BackupLimits.collisionKey(record.root, record.path);
-      keys = BackupLimits.add(keys, key.length() * 2L, 8L * 1024 * 1024);
+      keys = BackupLimits.add(keys, key.length() * 2L, 8L * 1024 * 1024, BackupLimits.Measure.PATH_INDEX_BYTES);
       if (!paths.add(key)) throw new IOException("DUPLICATE_PATH");
       roots.add(record.root);
       scopes.computeIfAbsent(record.root, ignored -> new HashSet<>()).add(record.scope);
