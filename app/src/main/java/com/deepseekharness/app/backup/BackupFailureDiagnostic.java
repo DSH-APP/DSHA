@@ -20,10 +20,15 @@ public final class BackupFailureDiagnostic {
     if (at == null || seen.size() >= 8 || !seen.add(at)) return;
     result.append(' ').append(relation).append('=').append(symbol(at.getClass().getName()));
     if (at instanceof BackupLimits.LimitExceeded limit) {
-      result.append(" limitMeasure=").append(limit.measure == null ? "QUANTITY" : limit.measure.name())
-          .append(" limitCurrent=").append(limit.current)
-          .append(" limitIncrement=").append(limit.increment)
-          .append(" limitMaximum=").append(limit.maximum);
+      result
+          .append(" limitMeasure=")
+          .append(limit.measure == null ? "QUANTITY" : limit.measure.name())
+          .append(" limitCurrent=")
+          .append(limit.current)
+          .append(" limitIncrement=")
+          .append(limit.increment)
+          .append(" limitMaximum=")
+          .append(limit.maximum);
       // 不相加请求总量：它可能溢出。无效计量不伪造一个超额值。
       if (limit.current >= 0 && limit.maximum >= limit.current && limit.increment >= 0) {
         long remaining = limit.maximum - limit.current;

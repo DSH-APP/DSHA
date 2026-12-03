@@ -64,7 +64,10 @@ public final class BackupLimits {
   }
 
   enum Measure {
-    QUANTITY, METADATA_BYTES, PAYLOAD_BYTES, PATH_INDEX_BYTES
+    QUANTITY,
+    METADATA_BYTES,
+    PAYLOAD_BYTES,
+    PATH_INDEX_BYTES
   }
 
   /** 只携带固定类型和计量，不从异常正文解析用户数据。 */

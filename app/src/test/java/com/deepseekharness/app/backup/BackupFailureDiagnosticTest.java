@@ -39,8 +39,9 @@ public final class BackupFailureDiagnosticTest {
 
   @Test
   public void limitExcessDoesNotOverflowWhenRequestedTotalWouldOverflow() {
-    String diagnostic = BackupFailureDiagnostic.describe(
-        "CAPTURING", exceeded(Long.MAX_VALUE - 2, 5, Long.MAX_VALUE));
+    String diagnostic =
+        BackupFailureDiagnostic.describe(
+            "CAPTURING", exceeded(Long.MAX_VALUE - 2, 5, Long.MAX_VALUE));
     assertTrue(diagnostic, diagnostic.contains("limitExcess=3"));
     assertTrue(diagnostic, diagnostic.contains("limitMaximum=" + Long.MAX_VALUE));
   }

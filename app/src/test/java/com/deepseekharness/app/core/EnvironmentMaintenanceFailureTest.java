@@ -15,7 +15,10 @@ import org.robolectric.annotation.Implements;
 
 /** 只验证维护错误到安全诊断记录器的接线，不执行真实环境重建。 */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, manifest = Config.NONE, application = android.app.Application.class,
+@Config(
+    sdk = 34,
+    manifest = Config.NONE,
+    application = android.app.Application.class,
     shadows = EnvironmentMaintenanceFailureTest.Log.class)
 public final class EnvironmentMaintenanceFailureTest {
   @Implements(value = DiagnosticLog.class, isInAndroidSdk = false)
@@ -34,8 +37,9 @@ public final class EnvironmentMaintenanceFailureTest {
   private static void record(String stage, Throwable failure) throws Exception {
     Method method;
     try {
-      method = EnvironmentMaintenance.class.getDeclaredMethod(
-          "recordMaintenanceFailure", Context.class, String.class, Throwable.class);
+      method =
+          EnvironmentMaintenance.class.getDeclaredMethod(
+              "recordMaintenanceFailure", Context.class, String.class, Throwable.class);
     } catch (NoSuchMethodException missing) {
       throw new AssertionError("MAINTENANCE_FAILURE_RECORDING_NOT_CONNECTED", missing);
     }
@@ -64,11 +68,13 @@ public final class EnvironmentMaintenanceFailureTest {
   @Test
   public void preflightDiagnosticRecordDoesNotReadPrivateExceptionMessage() throws Exception {
     Log.failWrite = false;
-    IOException failure = new IOException("private token=synthetic", limit()) {
-      @Override public String getMessage() {
-        throw new AssertionError("Must not read exception message");
-      }
-    };
+    IOException failure =
+        new IOException("private token=synthetic", limit()) {
+          @Override
+          public String getMessage() {
+            throw new AssertionError("Must not read exception message");
+          }
+        };
     record("REBUILD_PREFLIGHT_FAILURE", failure);
     assertEquals("REBUILD_PREFLIGHT_FAILURE", Log.stage);
     assertTrue(Log.summary.contains("limitMaximum=12"));

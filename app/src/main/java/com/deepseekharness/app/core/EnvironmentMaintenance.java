@@ -383,10 +383,12 @@ public final class EnvironmentMaintenance {
   /** 记录失败也不能替换维护异常或妨碍原件保留；阶段只使用本机固定值。 */
   static void recordMaintenanceFailure(
       android.content.Context context, String stage, Throwable failure) {
-    String event = "REBUILD_PREFLIGHT_FAILURE".equals(stage)
-        ? "REBUILD_PREFLIGHT_FAILURE" : "REBUILD_FAILURE";
+    String event =
+        "REBUILD_PREFLIGHT_FAILURE".equals(stage) ? "REBUILD_PREFLIGHT_FAILURE" : "REBUILD_FAILURE";
     try {
-      DiagnosticLog.record(context, event,
+      DiagnosticLog.record(
+          context,
+          event,
           com.deepseekharness.app.backup.BackupFailureDiagnostic.describe(event, failure));
     } catch (RuntimeException unavailable) {
       // 诊断尽力保存，原始失败及回滚结论由原调用链继续处理。
