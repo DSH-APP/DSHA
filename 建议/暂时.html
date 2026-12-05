@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#eef1f7">
+<title>虚拟屏原型 V4</title>
+<style>
+    :root {
+        --ink: #0d1424;
+        --ink-2: #5a6478;
+        --ink-3: #98a1b3;
+        --hairline: rgba(13, 20, 36, .07);
+
+        --r-card: 26px;
+        --r-panel: 18px;
+        --r-seg: 16px;
+
+        --ease-liquid: cubic-bezier(.32, 1.42, .42, 1);
+        --ease-out: cubic-bezier(.22, .61, .36, 1);
+
+        --glass-inset-top: inset 0 1px 0 rgba(255, 255, 255, .95);
+        --glass-inset-bottom: inset 0 -1px 1px rgba(255, 255, 255, .55);
+        --glass-ring: inset 0 0 0 1px rgba(255, 255, 255, .55);
+        --glass-drop: 0 6px 16px -8px rgba(13, 20, 36, .38), 0 1px 2px rgba(13, 20, 36, .07);
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    html { background: #eef1f7; }
+
+    body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+            "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        color: var(--ink);
+        padding: calc(24px + env(safe-area-inset-top)) clamp(16px, 4.4vw, 26px)
+                 calc(32px + env(safe-area-inset-bottom));
+        display: flex;
+        justify-content: center;
+        background:
+            radial-gradient(115% 85% at 6% -8%,  #cfe0ff 0%, rgba(207, 224, 255, 0) 52%),
+            radial-gradient(105% 78% at 102% 2%,  #ffe0ec 0%, rgba(255, 224, 236, 0) 52%),
+            radial-gradient(120% 90% at 50% 110%, #d6f2ec 0%, rgba(214, 242, 236, 0) 58%),
+            #eef1f7;
+        background-attachment: fixed;
+    }
+
+    .wrap {
+        width: 100%;
+        max-width: 560px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .eyebrow {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: .2em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+        margin-bottom: 6px;
+    }
+
+    h1 {
+        font-size: clamp(21px, 5.8vw, 24px);
+        font-weight: 700;
+        letter-spacing: -.024em;
+        line-height: 1.12;
+    }
+
+    .card {
+        position: relative;
+        border-radius: var(--r-card);
+        padding: 18px;
+        background: linear-gradient(165deg, rgba(255, 255, 255, .84), rgba(255, 255, 255, .60));
+        border: 1px solid rgba(255, 255, 255, .8);
+        -webkit-backdrop-filter: blur(28px) saturate(180%);
+        backdrop-filter: blur(28px) saturate(180%);
+        box-shadow:
+            0 22px 48px -30px rgba(13, 20, 36, .32),
+            0 2px 6px rgba(13, 20, 36, .04),
+            var(--glass-inset-top);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 2px 12px;
+        border-bottom: 1px solid var(--hairline);
+    }
+
+    .card-head h2 {
+        font-size: 16.5px;
+        font-weight: 700;
+        letter-spacing: -.012em;
+    }
+
+    .icon-btn {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--hairline);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, .6);
+        color: var(--ink-2);
+        cursor: pointer;
+        transition: background .2s var(--ease-out), transform .2s var(--ease-out);
+    }
+
+    .icon-btn:active {
+        transform: scale(.94);
+        background: rgba(255, 255, 255, .95);
+    }
+
+    .panel {
+        background: #fff;
+        border: 1px solid var(--hairline);
+        border-radius: var(--r-panel);
+        padding: 15px;
+        box-shadow: 0 1px 2px rgba(13, 20, 36, .03);
+    }
+
+    .panel + .panel { margin-top: 0; }
+
+    .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .title-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+    }
+
+    .icon-monitor {
+        width: 17px;
+        height: 17px;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #0f9d68;
+        background: rgba(16, 185, 129, .10);
+        border: 1px solid rgba(16, 185, 129, .18);
+    }
+
+    .badge .dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, .55);
+        animation: pulse 2.2s var(--ease-out) infinite;
+    }
+
+    @keyframes pulse {
+        0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, .5); }
+        70%  { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .meta {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 14px 0 15px;
+        padding: 11px 13px;
+        border-radius: 13px;
+        background: linear-gradient(180deg, #fbfcfe, #f7f9fc);
+        border: 1px solid var(--hairline);
+    }
+
+    .meta-k {
+        display: block;
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: .06em;
+        color: var(--ink-3);
+        margin-bottom: 3px;
+    }
+
+    .meta-v {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink);
+    }
+
+    .meta-v.is-live { color: #0f9d68; }
+
+    .label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-2);
+        margin-bottom: 8px;
+    }
+
+    .segmented {
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 4px;
+        border-radius: var(--r-seg);
+        cursor: pointer;
+        background: linear-gradient(135deg,
+            rgba(99, 102, 241, .13) 0%,
+            rgba(56, 189, 248, .10) 52%,
+            rgba(244, 114, 182, .12) 100%);
+        border: 1px solid rgba(255, 255, 255, .75);
+        box-shadow:
+            inset 0 1px 2px rgba(13, 20, 36, .07),
+            inset 0 -1px 0 rgba(255, 255, 255, .7);
+        -webkit-backdrop-filter: blur(14px) saturate(160%);
+        backdrop-filter: blur(14px) saturate(160%);
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    .segmented::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background: radial-gradient(110px 74px at var(--gx, 50%) var(--gy, 50%),
+            rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 72%);
+        opacity: 0;
+        transition: opacity .35s var(--ease-out);
+        z-index: 3;
+    }
+
+    .segmented.is-touching::after { opacity: .85; }
+
+    .seg-thumb {
+        position: absolute;
+        top: 4px;
+        bottom: 4px;
+        left: 4px;
+        width: calc(50% - 4px);
+        border-radius: calc(var(--r-seg) - 4px);
+        background: linear-gradient(180deg,
+            rgba(255, 255, 255, .97) 0%,
+            rgba(255, 255, 255, .80) 55%,
+            rgba(255, 255, 255, .90) 100%);
+        box-shadow:
+            var(--glass-inset-top),
+            var(--glass-inset-bottom),
+            var(--glass-ring),
+            var(--glass-drop);
+        transition: transform .5s var(--ease-liquid), box-shadow .3s var(--ease-out);
+        z-index: 1;
+    }
+
+    .seg-thumb::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(112deg,
+            rgba(255, 255, 255, .95) 0%,
+            rgba(255, 255, 255, 0) 44%,
+            rgba(255, 255, 255, .42) 100%);
+        opacity: .9;
+    }
+
+    .seg-thumb::after {
+        content: "";
+        position: absolute;
+        left: 12%;
+        right: 12%;
+        bottom: 1px;
+        height: 1px;
+        border-radius: 1px;
+        background: linear-gradient(90deg,
+            rgba(255, 255, 255, 0), rgba(255, 255, 255, .95), rgba(255, 255, 255, 0));
+    }
+
+    .seg-item {
+        position: relative;
+        z-index: 2;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        padding: 10px 0;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: -.003em;
+        color: var(--ink-2);
+        cursor: pointer;
+        transition: color .3s var(--ease-out), transform .25s var(--ease-out);
+    }
+
+    .seg-item.is-active {
+        color: var(--ink);
+        font-weight: 700;
+    }
+
+    .seg-item:active { transform: scale(.97); }
+
+    .panel-title {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+        margin-bottom: 13px;
+    }
+
+    .chat {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 140px;
+    }
+
+    .bubble {
+        max-width: 88%;
+        padding: 9px 12px;
+        border-radius: 13px;
+        font-size: 12.5px;
+        line-height: 1.55;
+    }
+
+    .bubble--me {
+        align-self: flex-end;
+        color: #fff;
+        background: linear-gradient(160deg, #2b3a55, #131b2b);
+        border-bottom-right-radius: 6px;
+        box-shadow: 0 8px 20px -12px rgba(13, 20, 36, .8);
+    }
+
+    .bubble--sys {
+        align-self: flex-start;
+        color: var(--ink-2);
+        background: #f4f6fa;
+        border: 1px solid var(--hairline);
+        border-bottom-left-radius: 6px;
+    }
+
+    .mini-window {
+        align-self: flex-end;
+        width: 148px;
+        margin-top: 4px;
+        border-radius: 15px;
+        overflow: hidden;
+        background: #172235;
+        box-shadow: 0 16px 30px -20px rgba(23, 34, 53, .9),
+                    0 2px 6px rgba(23, 34, 53, .16);
+        transition: transform .4s var(--ease-out);
+    }
+
+    .mini-window:active { transform: scale(.975); }
+
+    .scene {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+
+    .mini-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding: 7px 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: .01em;
+        color: #fff;
+        background: rgba(23, 34, 53, .55);
+        -webkit-backdrop-filter: blur(10px) saturate(150%);
+        backdrop-filter: blur(10px) saturate(150%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+
+    .icon-external {
+        width: 12px;
+        height: 12px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: .9;
+    }
+
+    .cta {
+        width: 100%;
+        margin-top: 2px;
+        padding: 14px;
+        border: 0;
+        border-radius: 16px;
+        font: inherit;
+        font-size: 14.5px;
+        font-weight: 650;
+        letter-spacing: -.01em;
+        color: #fff;
+        cursor: pointer;
+        background: linear-gradient(180deg, #23304a 0%, #0d1424 100%);
+        box-shadow:
+            0 16px 30px -16px rgba(13, 20, 36, .72),
+            inset 0 1px 0 rgba(255, 255, 255, .18),
+            inset 0 -1px 0 rgba(0, 0, 0, .28);
+        transition: transform .22s var(--ease-out), box-shadow .22s var(--ease-out);
+    }
+
+    .cta:active {
+        transform: scale(.985);
+        box-shadow:
+            0 8px 18px -14px rgba(13, 20, 36, .8),
+            inset 0 1px 0 rgba(255, 255, 255, .12);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; transition-duration: .01ms !important; }
+    }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+    <header>
+        <p class="eyebrow">Prototype V4</p>
+        <h1>虚拟屏</h1>
+    </header>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>工作台</h2>
+            <button class="icon-btn" type="button" aria-label="更多">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="5" cy="12" r="1.8"></circle>
+                    <circle cx="12" cy="12" r="1.8"></circle>
+                    <circle cx="19" cy="12" r="1.8"></circle>
+                </svg>
+            </button>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <div class="title-row">
+                    <svg class="icon-monitor" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="2" y="3.5" width="20" height="13.5" rx="2.5"></rect>
+                        <line x1="8.5" y1="20.5" x2="15.5" y2="20.5"></line>
+                        <line x1="12" y1="17" x2="12" y2="20.5"></line>
+                    </svg>
+                    虚拟屏
+                </div>
+                <span class="badge"><i class="dot"></i>运行中</span>
+            </div>
+
+            <div class="meta">
+                <div>
+                    <span class="meta-k">设备通道</span>
+                    <span class="meta-v is-live">已连接</span>
+                </div>
+                <div>
+                    <span class="meta-k">应用</span>
+                    <span class="meta-v">图片查看器</span>
+                </div>
+            </div>
+
+            <p class="label">显示方式</p>
+
+            <div class="segmented" data-seg role="tablist" aria-label="显示方式">
+                <span class="seg-thumb" aria-hidden="true"></span>
+                <button class="seg-item is-active" type="button" role="tab" aria-selected="true">前台小窗</button>
+                <button class="seg-item" type="button" role="tab" aria-selected="false">后台运行</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3 class="panel-title">DSH 工作区</h3>
+
+            <div class="chat">
+                <p class="bubble bubble--me">把这个项目的文档整理一下</p>
+                <p class="bubble bubble--sys">正在整理项目目录...</p>
+
+                <div class="mini-window">
+                    <svg class="scene" viewBox="0 0 172 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#a8c6e2"></stop>
+                                <stop offset="60%" stop-color="#6f97bb"></stop>
+                                <stop offset="100%" stop-color="#48708f"></stop>
+                            </linearGradient>
+                            <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#54799a"></stop>
+                                <stop offset="100%" stop-color="#3d6182"></stop>
+                            </linearGradient>
+                            <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#2b4a68"></stop>
+                                <stop offset="100%" stop-color="#1b3450"></stop>
+                            </linearGradient>
+                        </defs>
+                        <rect width="172" height="96" fill="url(#sky)"></rect>
+                        <circle cx="128" cy="26" r="13" fill="#ffffff" opacity=".5"></circle>
+                        <path d="M0 74 L28 42 L48 62 L70 34 L96 74 Z" fill="url(#far)"></path>
+                        <path d="M64 78 L94 44 L118 66 L138 50 L172 80 L172 96 L64 96 Z" fill="url(#near)"></path>
+                        <path d="M28 42 L36 51 L28 55 L20 51 Z" fill="#ffffff" opacity=".65"></path>
+                        <path d="M70 34 L78 44 L70 48 L62 44 Z" fill="#ffffff" opacity=".7"></path>
+                        <path d="M94 44 L101 52 L94 55 L87 52 Z" fill="#ffffff" opacity=".55"></path>
+                    </svg>
+                    <div class="mini-bar">
+                        虚拟屏
+                        <svg class="icon-external" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button class="cta" type="button">打开虚拟屏</button>
+    </section>
+</div>
+
+<script>
+(function () {
+    var seg = document.querySelector('[data-seg]');
+    if (!seg) return;
+
+    var thumb = seg.querySelector('.seg-thumb');
+    var items = Array.prototype.slice.call(seg.querySelectorAll('.seg-item'));
+    var rect = null;
+
+    function select(index) {
+        items.forEach(function (el, i) {
+            var on = i === index;
+            el.classList.toggle('is-active', on);
+            el.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        thumb.style.transform = 'translateX(' + index * 100 + '%)';
+    }
+
+    seg.addEventListener('click', function (e) {
+        var btn = e.target.closest('.seg-item');
+        if (!btn) return;
+        select(items.indexOf(btn));
+    });
+
+    function track(e) {
+        if (!rect) rect = seg.getBoundingClientRect();
+        seg.style.setProperty('--gx', (e.clientX - rect.left) + 'px');
+        seg.style.setProperty('--gy', (e.clientY - rect.top) + 'px');
+    }
+
+    seg.addEventListener('pointerdown', function (e) {
+        rect = seg.getBoundingClientRect();
+        seg.classList.add('is-touching');
+        track(e);
+    });
+
+    seg.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'mouse' || seg.classList.contains('is-touching')) track(e);
+    });
+
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
+        seg.addEventListener(type, function () {
+            seg.classList.remove('is-touching');
+            rect = null;
+        });
+    });
+
+    window.addEventListener('resize', function () { rect = null; });
+})();
+</script>
+
+</body>
+</html>
