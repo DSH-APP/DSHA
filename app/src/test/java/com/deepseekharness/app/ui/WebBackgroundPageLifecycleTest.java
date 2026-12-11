@@ -180,10 +180,18 @@ public final class WebBackgroundPageLifecycleTest {
   }
 
   public static final class Page extends WebView {
-    int destroyed, navigations;
+    int destroyed, navigations, saves;
 
     Page(Context context) {
       super(context);
+    }
+
+    @Override
+    public android.webkit.WebBackForwardList saveState(android.os.Bundle out) {
+      if (destroyed != 0) throw new AssertionError("SAVE_AFTER_WEBVIEW_DESTROY");
+      saves++;
+      out.putString("test-history", "saved");
+      return null;
     }
 
     @Override
@@ -624,5 +632,33 @@ public final class WebBackgroundPageLifecycleTest {
     assertEquals(1, page.destroyed);
     assertNull(keeper.page());
     assertEquals(BrowserPageKeeper.REASON_TASK_REMOVED, keeper.lastRetiredReason());
+  }
+
+  @Test
+  public void liveOwnedPageStillSavesItsHistory() throws Exception {
+    createWithKeeperPage();
+    android.os.Bundle state = new android.os.Bundle();
+    browser.onSaveInstanceState(state);
+    assertEquals(1, page.saves);
+    assertEquals("saved", state.getBundle("browser-state").getString("test-history"));
+  }
+
+  @Test
+  public void keeperRetirementMustNotSaveDestroyedPage() throws Exception {
+    createWithKeeperPage();
+    keeper.onTaskRemoved();
+    assertEquals(1, page.destroyed);
+    browser.onSaveInstanceState(new android.os.Bundle());
+    assertEquals(0, page.saves);
+  }
+
+  @Test
+  public void supersededOwnerMustNotSaveNewOwnersPage() throws Exception {
+    createWithKeeperPage();
+    Browser next = Robolectric.buildActivity(Browser.class).get();
+    keeper.acquire(next);
+    browser.onSaveInstanceState(new android.os.Bundle());
+    assertEquals(0, page.saves);
+    assertSame(next, retained.owner.get());
   }
 }

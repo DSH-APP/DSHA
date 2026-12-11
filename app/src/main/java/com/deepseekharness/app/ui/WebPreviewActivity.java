@@ -2263,13 +2263,20 @@ public class WebPreviewActivity extends PictureInPictureActivity implements WebF
   @Override
   protected void onSaveInstanceState(Bundle out) {
     if (downloads != null) downloads.model.saveState(out);
-    if (webView != null) {
+    // 非空字段可能仍指向 keeper 已退役或已交给新 owner 的页面。
+    boolean ownsSavedPage =
+        webView != null
+            && retained != null
+            && !retained.disposed
+            && retained.view == webView
+            && retained.owner.get() == this;
+    if (ownsSavedPage) {
       Bundle state = new Bundle();
       webView.saveState(state);
       out.putBundle("browser-state", state);
     }
     PreviewPageSession.Identity identity =
-        webView != null ? retained.pageSession.identity() : obsoleteHostIdentity;
+        ownsSavedPage ? retained.pageSession.identity() : obsoleteHostIdentity;
     if (identity != null) {
       out.putLong(STATE_PAGE_GENERATION, identity.generation());
       out.putString(STATE_PAGE_INSTANCE, identity.instanceId());
