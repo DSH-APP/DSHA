@@ -36,6 +36,7 @@ public final class StartupRecoveryState {
     EXIT(Tone.BAD, "PROCESS_EXITED"),
     CREDENTIAL(Tone.BAD, "API_KEY_UNREADABLE"),
     HEALTH(Tone.BAD, "HEALTH_CHECK_TIMEOUT"),
+    WEB_STOP(Tone.BAD, "WEB_START_STOP_UNCONFIRMED"),
     FAILED(Tone.BAD, "STARTUP_FAILED"),
     ENVIRONMENT(Tone.BAD, "RUNTIME_BROKEN"),
     INTERRUPTED(Tone.WARN, "STARTUP_INTERRUPTED"),
@@ -83,6 +84,8 @@ public final class StartupRecoveryState {
    */
   public static Failure classify(String reason, String zhLog, boolean backendReady) {
     String why = reason == null ? "" : reason.trim(), log = zhLog == null ? "" : zhLog;
+    Failure stopped = webStopFailure(why);
+    if (stopped != null) return stopped;
     int port = WebPortPolicy.conflictPort(why);
     Matcher portLine = PORT_LINE.matcher(why + "\n" + log);
     if (port > 0 || portLine.find())
@@ -102,6 +105,27 @@ public final class StartupRecoveryState {
     if (CONFIG_LINE.matcher(log).find() || CONFIG_LINE.matcher(why).find())
       return new Failure(Kind.CONFIG, "", "", why);
     return new Failure(Kind.FAILED, "", "", why);
+  }
+
+  /** 仅识别原始稳定码或应用启动失败模板，不扫描 guest 日志或任意正文子串。 */
+  private static Failure webStopFailure(String why) {
+    String detail = why;
+    for (String language : UiLanguagePreference.LANGUAGES) {
+      Matcher wrapped = templatePattern(translate(language, "启动失败：%s")).matcher(why);
+      if (wrapped.matches()) {
+        detail = wrapped.group(1).trim();
+        break;
+      }
+    }
+    Matcher marker = Pattern.compile("^WEB_STOP_([A-Z_]+)(?: \\[[^\\r\\n]*\\])?$").matcher(detail);
+    if (!marker.matches()) return null;
+    try {
+      WebStopDiagnostic.Code code = WebStopDiagnostic.Code.valueOf(marker.group(1));
+      if (code == WebStopDiagnostic.Code.LEGACY_DETAIL) return null;
+      return new Failure(Kind.WEB_STOP, "", "WEB_STOP_" + code.name(), why);
+    } catch (IllegalArgumentException unknown) {
+      return null;
+    }
   }
 
   /** 注册失败的可行动分类；只认应用自己写下的固定标记，不猜 guest 输出正文。 */
@@ -226,6 +250,8 @@ public final class StartupRecoveryState {
         return UiText.choose("API Key 无法读取", "API key unreadable");
       case HEALTH:
         return UiText.choose("健康检查无响应", "Health check timed out");
+      case WEB_STOP:
+        return UiText.choose("退出待核验", "Exit unconfirmed");
       default:
         return UiText.choose("原因未分类", "Unclassified cause");
     }
@@ -351,6 +377,8 @@ public final class StartupRecoveryState {
         return UiText.choose("运行中断：服务连续 3 次健康检查无响应", "Interrupted: service missed 3 health checks");
       case FAILED:
         return UiText.choose("启动失败：原因未分类", "Start failed: cause not classified");
+      case WEB_STOP:
+        return UiText.format("启动失败：%s", shortKind(kind));
       case ENVIRONMENT:
         return UiText.choose("运行环境损坏或需要更新", "Runtime is damaged or needs an update");
       case INTERRUPTED:
@@ -413,6 +441,10 @@ public final class StartupRecoveryState {
         return UiText.choose(
             "没有识别出具体原因，下方保留原文。可以先安全启动，或查看日志。",
             "No specific cause was recognized; the original text is kept below. Try a safe start or view the log.");
+      case WEB_STOP:
+        return UiText.choose(
+            "退出待核验；会话和环境保护仍保留。",
+            "Exit unconfirmed; the session and runtime protection are retained.");
       case ENVIRONMENT:
         return UiText.choose(
             "这不是配置问题，重试和安全启动都无效。请先修复运行环境；对话和配置会单独保护。",

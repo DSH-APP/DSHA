@@ -271,9 +271,9 @@ public final class StartupRecoveryActivity extends AppCompatActivity {
       Kind kind, Failure failure, boolean taskBusy, JSONObject healthy, String stage) {
     String subject = failure == null ? "" : failure.subject;
     String detail = StartupRecoveryState.detail(kind);
-    if (kind == Kind.FAILED && failure != null && !failure.raw.isEmpty())
+    if ((kind == Kind.FAILED || kind == Kind.WEB_STOP) && failure != null && !failure.raw.isEmpty())
       detail += "\n" + StartupText.render(failure.raw);
-    String code = kind.code;
+    String code = kind == Kind.WEB_STOP && failure != null ? failure.code : kind.code;
     LinearLayout buttons =
         layout.statusCard(
             kind.tone,
@@ -378,6 +378,7 @@ public final class StartupRecoveryActivity extends AppCompatActivity {
       case PLUGIN:
         return removable(subject) ? List.of(uninstall(subject), safe()) : List.of(safe(), logs());
       case REGISTER:
+      case WEB_STOP:
         return List.of(retry(), logs());
       case PAGE:
       case FAILED:
