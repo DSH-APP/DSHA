@@ -1,6 +1,7 @@
 package com.deepseekharness.app.ui;
 
 import static org.junit.Assert.*;
+
 import android.content.*;
 import android.os.Looper;
 import android.view.View;
@@ -180,7 +181,7 @@ public final class WebBackgroundPageLifecycleTest {
   }
 
   public static final class Page extends WebView {
-    int destroyed, navigations;
+    int destroyed, navigations, stateSaves;
 
     Page(Context context) {
       super(context);
@@ -196,6 +197,13 @@ public final class WebBackgroundPageLifecycleTest {
     public void loadUrl(String url) {
       navigations++;
       super.loadUrl(url);
+    }
+
+    @Override
+    public android.webkit.WebBackForwardList saveState(android.os.Bundle state) {
+      stateSaves++;
+      state.putBoolean("test-page-saved", true);
+      return null;
     }
   }
 
@@ -301,6 +309,73 @@ public final class WebBackgroundPageLifecycleTest {
         return WebView.RENDERER_PRIORITY_IMPORTANT;
       }
     };
+  }
+
+  private void createReadyBrowserForSave() {
+    browser
+        .getIntent()
+        .putExtra(BrowserConversationRoute.GENERATION, ORIGINAL.generation())
+        .putExtra(BrowserConversationRoute.INSTANCE, ORIGINAL.instanceId());
+    lifecycle.create().start().resume().visible();
+    created = true;
+    assertSame(page, retained.view);
+    assertEquals(1, page.navigations);
+  }
+
+  @Test
+  public void saveStateKeepsTheCurrentOwnedPage() {
+    createReadyBrowserForSave();
+    android.os.Bundle saved = new android.os.Bundle();
+    lifecycle.saveInstanceState(saved);
+    assertEquals(1, page.stateSaves);
+    assertTrue(saved.getBundle("browser-state").getBoolean("test-page-saved"));
+    assertEquals(ORIGINAL.generation(), saved.getLong("browser-generation"));
+    assertEquals(ORIGINAL.instanceId(), saved.getString("browser-instance"));
+    assertEquals(ORIGINAL.authUrl(), saved.getString("browser-auth-url"));
+  }
+
+  @Test
+  public void saveStateDoesNotTouchThePageDestroyedByKeeperRetirement() {
+    createReadyBrowserForSave();
+    assertTrue(keeper.retire(BrowserPageKeeper.REASON_TASK_REMOVED));
+    assertEquals(1, page.destroyed);
+    android.os.Bundle saved = new android.os.Bundle();
+    lifecycle.saveInstanceState(saved);
+    assertEquals(0, page.stateSaves);
+    assertFalse(saved.containsKey("browser-state"));
+    assertFalse(saved.containsKey("browser-generation"));
+    assertFalse(saved.containsKey("browser-instance"));
+    assertFalse(saved.containsKey("browser-auth-url"));
+  }
+
+  @Test
+  public void saveStateDoesNotTouchThePageTransferredToAnotherActivity() {
+    createReadyBrowserForSave();
+    Browser successor = Robolectric.buildActivity(Browser.class).get();
+    assertSame(retained, keeper.acquire(successor));
+    assertEquals(0, page.destroyed);
+    android.os.Bundle saved = new android.os.Bundle();
+    lifecycle.saveInstanceState(saved);
+    assertEquals(0, page.stateSaves);
+    assertFalse(saved.containsKey("browser-state"));
+    assertFalse(saved.containsKey("browser-generation"));
+    assertFalse(saved.containsKey("browser-instance"));
+    assertFalse(saved.containsKey("browser-auth-url"));
+    assertSame(page, retained.view);
+  }
+
+  @Test
+  public void saveStateKeepsTheObsoleteHostIdentityWithoutAWebView() throws Exception {
+    createReadyBrowserForSave();
+    invoke("destroyWebView", new Class<?>[] {String.class}, BrowserPageKeeper.REASON_IDENTITY);
+    set(browser, "obsoleteHostIdentity", ORIGINAL);
+    android.os.Bundle saved = new android.os.Bundle();
+    lifecycle.saveInstanceState(saved);
+    assertEquals(0, page.stateSaves);
+    assertFalse(saved.containsKey("browser-state"));
+    assertEquals(ORIGINAL.generation(), saved.getLong("browser-generation"));
+    assertEquals(ORIGINAL.instanceId(), saved.getString("browser-instance"));
+    assertEquals(ORIGINAL.authUrl(), saved.getString("browser-auth-url"));
   }
 
   @Test
