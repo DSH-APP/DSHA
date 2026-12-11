@@ -17,6 +17,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -49,6 +50,33 @@ public final class StartupRecoveryLayoutTest {
 
   private static StartupRecoveryLayout layout() {
     return new StartupRecoveryLayout(RuntimeEnvironment.getApplication(), () -> {}, () -> {});
+  }
+
+  @Test
+  public void typedStopFailureOffersNormalRetryAndLogsInsteadOfSafeStart() throws Exception {
+    assertEquals(List.of("重试启动", "查看并下载日志"), primaryLabels("WEB_STOP_ROOT_FOREIGN_UID"));
+    assertEquals(List.of("安全启动", "查看并下载日志"), primaryLabels("unknown failure"));
+  }
+
+  private static List<String> primaryLabels(String reason) throws Exception {
+    StartupRecoveryActivity activity =
+        Robolectric.buildActivity(StartupRecoveryActivity.class).get();
+    var failure = StartupRecoveryState.classify(reason, "", false);
+    var method =
+        StartupRecoveryActivity.class.getDeclaredMethod(
+            "primary",
+            StartupRecoveryState.Kind.class,
+            StartupRecoveryState.Failure.class,
+            org.json.JSONObject.class);
+    method.setAccessible(true);
+    List<?> actions = (List<?>) method.invoke(activity, failure.kind, failure, null);
+    List<String> labels = new ArrayList<>();
+    for (Object action : actions) {
+      var label = action.getClass().getDeclaredField("label");
+      label.setAccessible(true);
+      labels.add((String) label.get(action));
+    }
+    return labels;
   }
 
   @Test

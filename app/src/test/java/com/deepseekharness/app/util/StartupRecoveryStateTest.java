@@ -19,6 +19,60 @@ public class StartupRecoveryStateTest {
   // ---------------------------------------------------------------- 失败分类
 
   @Test
+  public void typedWebStopFailuresKeepTheirCodeInEveryLanguage() {
+    for (String language : UiLanguagePreference.LANGUAGES) {
+      UiText.setLanguage(language);
+      for (String code :
+          new String[] {
+            "WEB_STOP_IDENTITY_RECORD_VALUE_INVALID",
+            "WEB_STOP_ROOT_FOREIGN_UID",
+            "WEB_STOP_OWNED_WEB_SCAN_UNCONFIRMED"
+          }) {
+        String reason = UiText.format("启动失败：%s", code);
+        Failure f = StartupRecoveryState.classify(reason, "", false);
+        assertEquals(language + code, "WEB_STOP", f.kind.name());
+        assertEquals(code, f.code);
+        assertEquals(reason, f.raw);
+        String shortText = UiMessages.forLanguage(language).get("退出待核验");
+        String detailText = UiMessages.forLanguage(language).get("退出待核验；会话和环境保护仍保留。");
+        assertNotNull(language, shortText);
+        assertNotNull(language, detailText);
+        assertEquals(language, shortText, StartupRecoveryState.shortKind(f.kind));
+        assertEquals(language, detailText, StartupRecoveryState.detail(f.kind));
+        assertFalse(StartupRecoveryState.detail(f.kind).contains("可以先安全启动"));
+        assertFalse(StartupRecoveryState.detail(f.kind).contains("Try a safe start"));
+      }
+    }
+  }
+
+  @Test
+  public void stopReasonWithArgumentsSurvivesLaterLanguageChange() {
+    UiText.setLanguage("ja");
+    String reason = UiText.format("启动失败：%s", "WEB_STOP_ROOT_FOREIGN_UID [10230]");
+    UiText.setLanguage("fr");
+    Failure failure = StartupRecoveryState.classify(reason, "插件加载异常：unrelated", false);
+    assertEquals("WEB_STOP", failure.kind.name());
+    assertEquals("WEB_STOP_ROOT_FOREIGN_UID", failure.code);
+    assertEquals(reason, failure.raw);
+  }
+
+  @Test
+  public void unknownWebStopTokensAndGuestLogDoNotInventAStopFailure() {
+    for (String reason :
+        new String[] {
+          "WEB_STOP_NOT_A_REAL_CODE",
+          "WEB_STOP_IDENTITY_RECORD_VALUE_INVALID_SUFFIX",
+          "WEB_STOP_LEGACY_DETAIL [guest output]",
+          "plugin said WEB_STOP_IDENTITY_RECORD_VALUE_INVALID"
+        }) {
+      assertEquals(Kind.FAILED, StartupRecoveryState.classify(reason, "", false).kind);
+    }
+    assertEquals(
+        Kind.FAILED,
+        StartupRecoveryState.classify("unknown", "WEB_STOP_ROOT_FOREIGN_UID", false).kind);
+  }
+
+  @Test
   public void portConflictFromReasonOrLogCarriesPort() {
     Failure f = StartupRecoveryState.classify("Web 端口被占用：3080", "", false);
     assertEquals(Kind.PORT, f.kind);
