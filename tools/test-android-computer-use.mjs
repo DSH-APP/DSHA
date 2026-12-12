@@ -154,3 +154,35 @@ assert.equal(replies.find(r=>r.id===2).result.tools.find(t=>t.name==='android_no
 assert.equal(replies.find(r=>r.id===3).error.code,-32800);
 assert.equal(stderr,'');
 console.log('Android Computer Use: 12 tools; screenshot metadata/credential, existing image responses, real local HTTP for tap/double/long/swipe/node scroll, UNKNOWN no-replay paths, bounds, rejection, discovery and cancellation passed; no device command was sent.');
+
+// #266：Compose 无 FOCUS_INPUT 时由调用方明确指定已观察节点，不能猜目标。
+assert.doesNotThrow(()=>validate(byName('android_type'),{text:'fixture',treeId:'observed-tree',nodeId:'observed-editor'}));
+assert.deepEqual(tools.find(t=>t.name==='android_type').inputSchema.required,['text']);
+assert.deepEqual(tools.find(t=>t.name==='android_node').inputSchema.required,['treeId','nodeId','action']);
+for(const args of [{text:'fixture',treeId:'tree'},{text:'fixture',nodeId:'node'},
+  {text:'fixture',treeId:'',nodeId:'node'},{text:'fixture',treeId:'tree',nodeId:''}])
+  assert.throws(()=>validate(byName('android_type'),args));
+let explicitCalls=0;
+const explicitReply=await call('android_type',{text:'fixture prompt',treeId:'observed-tree',nodeId:'observed-editor'},signal,{
+  fs:{async readFile(){return 'fixture-token';}},
+  async fetch(url,options){
+    explicitCalls++;
+    assert.equal(url.pathname,'/app/ui/input');
+    assert.equal(url.searchParams.get('treeId'),'observed-tree');
+    assert.equal(url.searchParams.get('nodeId'),'observed-editor');
+    assert.equal(url.searchParams.get('text'),'fixture prompt');
+    assert.equal(url.searchParams.get('taskSessionId'),task.sessionId);
+    assert.equal(options.headers['X-Token'],'fixture-token');
+    return new Response(JSON.stringify({result:JSON.stringify({ok:true,state:'COMPLETED',code:'SCREEN_ACTION_SUBMITTED',actionAccepted:true,effectVerified:false})}));
+  },
+});
+assert.equal(explicitCalls,1);
+assert.equal(explicitReply.isError,false);
+assert.equal(JSON.parse(explicitReply.content[0].text).effectVerified,false);
+let invalidReads=0;
+await assert.rejects(call('android_type',{text:'fixture',treeId:'partial'},signal,{
+  fs:{async readFile(){invalidReads++;return 'fixture-token';}},
+  async fetch(){throw Error('must not dispatch partial credentials');},
+}));
+assert.equal(invalidReads,0);
+console.log('#266: paired explicit editor schema, HTTP forwarding and partial-reference rejection passed; no device command was sent.');
