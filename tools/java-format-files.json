@@ -1210,6 +1210,7 @@
     "app/src/test/java/com/deepseekharness/app/screen/AccessibilityReadDispatcherTest.java",
     "app/src/test/java/com/deepseekharness/app/screen/ScreenActivityRecorderTest.java",
     "app/src/test/java/com/deepseekharness/app/screen/ScreenCaptureCallbackQueueTest.java",
+    "app/src/test/java/com/deepseekharness/app/screen/ScreenComposeInputTest.java",
     "app/src/test/java/com/deepseekharness/app/screen/ScreenFailureMetadataTest.java",
     "app/src/test/java/com/deepseekharness/app/screen/ScreenNodeActionsTest.java",
     "app/src/test/java/com/deepseekharness/app/screen/ScreenReadBudgetTest.java",
