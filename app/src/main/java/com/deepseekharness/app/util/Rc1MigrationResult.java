@@ -28,7 +28,8 @@ public final class Rc1MigrationResult {
 
   public static boolean allowsStart(Map<String, Object> value) {
     String status = String.valueOf(value.get("status"));
-    return "skipped".equals(status) && "DSH_MISSING".equals(value.get("reason"))
+    return "skipped".equals(status) &&
+        Set.of("DSH_MISSING", "UNREADABLE_INPUT").contains(String.valueOf(value.get("reason")))
         || Set.of("prepared", "already").contains(status)
             && Boolean.TRUE.equals(value.get("protectionComplete"));
   }
