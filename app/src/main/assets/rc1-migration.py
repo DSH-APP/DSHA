@@ -246,7 +246,13 @@ def prepare(root, state_root=None, startup_id='manual', approved=()):
     if not dsh.exists(): emit('skipped', reason='DSH_MISSING'); return 0
     if dsh.is_symlink(): raise ValueError('DSH_HOME_LINK_NOT_APPROVED')
     active_version = runtime_version(root)
-    resolver = Resolver(dsh, approved); stamp = quick(dsh, resolver)
+    resolver = Resolver(dsh, approved)
+    try:
+        stamp = quick(dsh, resolver)
+    except PermissionError:
+        # 配置文件属主不符（如 root:600）时不可读：跳过迁移、不阻止启动，原件不动；
+        # 属主修复后下次启动会重新走迁移。
+        emit('skipped', reason='UNREADABLE_INPUT', protectionComplete=False); return 0
     state.mkdir(parents=True, exist_ok=True)
     if state.is_symlink(): raise ValueError('STATE_ROOT_LINK')
     current = read_json(state/'current.json') if (state/'current.json').is_file() else None
@@ -258,6 +264,8 @@ def prepare(root, state_root=None, startup_id='manual', approved=()):
     # Full inventory only for a new/incomplete migration. Completed ordinary startup remains a small read.
     try:
         entries, fingerprint = inventory(dsh, resolver)
+    except PermissionError:
+        emit('skipped', reason='UNREADABLE_INPUT', protectionComplete=False); return 0
     except Exception as error:
         emit('failed', protectionComplete=False, stage='inventory', reason=str(error), errorType=type(error).__name__)
         return 1
@@ -336,6 +344,10 @@ def prepare(root, state_root=None, startup_id='manual', approved=()):
         write_json(dsh/'.dsha-rc1-migration/prepare.json',doc)
         emit('prepared',generation=generation,protectionComplete=True,settings=sum(x['kind']=='settings' for x in doc['sources']),presets=len(doc['presets']),sessions=len(doc['sessions']))
         return 0
+except PermissionError:
+        # 快照/回写时遇到属主不符的不可读文件：同上跳过，原件不动，下次启动重试。
+        doc.update(status='skipped',protectionComplete=False); write_json(folder/'prepare.json',doc)
+        emit('skipped', reason='UNREADABLE_INPUT', protectionComplete=False, generation=generation); return 0
     except Exception as error:
         doc.update(status='failed',protectionComplete=False); doc['warnings'].append(str(error) if isinstance(error,ValueError) else type(error).__name__)
         doc['failure'] = failure_details(error, dsh, operation, logical, actual)
