@@ -160,6 +160,86 @@ public class HostDataTransactionTest {
     }
   }
 
+  /** 构造已切换、未 finalized 的现场：previous 是旧树，目标是候选树，设置已切到新值。 */
+  static void switched(File base) throws Exception {
+    fixture(base);
+    for (String root : List.of("sessions", "settings")) {
+      Files.move(
+          new File(base, "active/" + root).toPath(),
+          new File(base, ID + "/previous/" + root).toPath());
+      Files.move(
+          new File(base, ID + "/candidate/" + root).toPath(),
+          new File(base, "active/" + root).toPath());
+    }
+    new DiskSettings(base)
+        .apply(new LinkedHashMap<>(Map.of("apiCipher", "new-cipher", "port", 3081)));
+    TransactionMarkers.write(
+        new JvmBackupFileSystem(), new File(base, ID), "switching", "TRANSACTION_MARKER");
+  }
+
+  static void retainedSentinel(File base, String slot, String content) throws Exception {
+    Files.createDirectories(new File(base, ID + "/failed/" + slot).toPath());
+    Files.writeString(new File(base, ID + "/failed/" + slot + "/data").toPath(), content);
+  }
+
+  @Test
+  public void recoveryRetainsCandidateBesideExistingFailedTree() throws Exception {
+    File base = temporary.newFolder();
+    switched(base);
+    retainedSentinel(base, "sessions", "retained-earlier");
+    open(base, null).recover();
+    old(base);
+    assertEquals(
+        "retained-earlier",
+        Files.readString(new File(base, ID + "/failed/sessions/data").toPath()));
+    assertEquals(
+        "new-sessions",
+        Files.readString(new File(base, ID + "/failed/sessions.1/data").toPath()));
+    assertEquals(
+        "new-settings", Files.readString(new File(base, ID + "/failed/settings/data").toPath()));
+    assertFalse(new File(base, ID + "/previous/sessions").exists());
+    open(base, null).recover();
+    old(base);
+    assertFalse(new File(base, ID + "/failed/sessions.2").exists());
+  }
+
+  @Test
+  public void recoverySkipsOccupiedFailedSlots() throws Exception {
+    File base = temporary.newFolder();
+    switched(base);
+    retainedSentinel(base, "sessions", "retained-earlier");
+    retainedSentinel(base, "sessions.1", "retained-later");
+    open(base, null).recover();
+    old(base);
+    assertEquals(
+        "retained-earlier",
+        Files.readString(new File(base, ID + "/failed/sessions/data").toPath()));
+    assertEquals(
+        "retained-later",
+        Files.readString(new File(base, ID + "/failed/sessions.1/data").toPath()));
+    assertEquals(
+        "new-sessions",
+        Files.readString(new File(base, ID + "/failed/sessions.2/data").toPath()));
+  }
+
+  @Test
+  public void recoveryStillRefusesDivergedTarget() throws Exception {
+    File base = temporary.newFolder();
+    switched(base);
+    retainedSentinel(base, "sessions", "retained-earlier");
+    Files.writeString(new File(base, "active/sessions/data").toPath(), "diverged");
+    IOException failure =
+        assertThrows(IOException.class, () -> open(base, null).recover());
+    assertEquals("FAILED_RETAINED_TARGET_CHANGED", failure.getMessage());
+    assertEquals("diverged", Files.readString(new File(base, "active/sessions/data").toPath()));
+    assertEquals(
+        "old-sessions", Files.readString(new File(base, ID + "/previous/sessions/data").toPath()));
+    assertEquals(
+        "retained-earlier",
+        Files.readString(new File(base, ID + "/failed/sessions/data").toPath()));
+    assertFalse(new File(base, ID + "/failed/sessions.1").exists());
+  }
+
   private void killAt(File base, String phase, boolean recover) throws Exception {
     File marker = new File(base, "reached-" + phase);
     String javaBinary =

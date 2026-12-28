@@ -63,6 +63,25 @@ public final class HostDataTransaction {
     return fs.child(directory, "failed/" + BackupLimits.root(id));
   }
 
+  /**
+   * 把确证为本次候选的目标树保留到 failed/ 下的空闲槽位。failed/<root> 已被上一次回滚尝试占用时改用
+   * .1、.2……，不覆盖、不删除已有保留树，也不因槽位被占用让恢复永久失败（#330）。move() 拒绝覆盖已存在目标，
+   * 竞态下下一次恢复会选下一个槽位，恢复保持幂等可重试。
+   */
+  private void retainFailed(String id, File target) throws IOException {
+    for (int suffix = 0; suffix <= 1024; suffix++) {
+      File retained =
+          suffix == 0
+              ? failed(id)
+              : fs.child(directory, "failed/" + BackupLimits.root(id) + "." + suffix);
+      if (fs.stat(retained).type.equals("MISSING")) {
+        fs.move(target, retained);
+        return;
+      }
+    }
+    throw new IOException("FAILED_RETAINED_SLOTS_EXHAUSTED");
+  }
+
   private boolean has(String name) throws IOException {
     if (!name.equals("plan.json"))
       return TransactionMarkers.read(fs, directory, name, "TRANSACTION_MARKER");
@@ -268,7 +287,7 @@ public final class HostDataTransaction {
     BackupControl control = new BackupControl(null);
     for (var row : rows) {
       String id = BackupJson.string(row, "root");
-      File target = targets.resolve(id), old = previous(id), failed = failed(id);
+      File target = targets.resolve(id), old = previous(id);
       boolean had = (Boolean) row.get("had");
       String current = BackupTree.digest(fs, target, control),
           before = BackupJson.string(row, "before"),
@@ -277,18 +296,16 @@ public final class HostDataTransaction {
         if (!before.equals(BackupTree.digest(fs, old, control)))
           throw new IOException("ORIGINAL_CHANGED");
         if (!fs.stat(target).type.equals("MISSING")) {
-          if (!after.equals(current) || !fs.stat(failed).type.equals("MISSING"))
-            throw new IOException("FAILED_RETAINED");
-          fs.move(target, failed);
+          if (!after.equals(current)) throw new IOException("FAILED_RETAINED_TARGET_CHANGED");
+          retainFailed(id, target);
           fault.boundary("rollback-new-" + id);
         }
         fs.move(old, target);
         fault.boundary("rollback-old-" + id);
       } else if (!had) {
         if (!fs.stat(target).type.equals("MISSING")) {
-          if (!after.equals(current) || !fs.stat(failed).type.equals("MISSING"))
-            throw new IOException("FAILED_RETAINED");
-          fs.move(target, failed);
+          if (!after.equals(current)) throw new IOException("FAILED_RETAINED_TARGET_CHANGED");
+          retainFailed(id, target);
           fault.boundary("rollback-new-" + id);
         }
       } else if (!before.equals(current)) throw new IOException("ORIGINAL_MISSING");
